@@ -80,6 +80,15 @@ button:hover { background: #31456b; }
 }
 .continent-entry.held { color: #e8ecf2; }
 #t-odds { margin-top: 8px; font-size: 12px; line-height: 1.4; }
+
+#loading-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: #0a0e15; display: flex; align-items: center; justify-content: center;
+}
+#loading-box { text-align: center; }
+#loading-box h2 { font-size: 22px; margin-bottom: 6px; }
+#loading-box p { animation: loading-pulse 1.6s ease-in-out infinite; }
+@keyframes loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 #territory-info { top: 90px; }
 #cards-panel { top: 430px; max-height: 200px; overflow: auto; }
 #territory-info h2 { font-size: 18px; margin-bottom: 2px; }
