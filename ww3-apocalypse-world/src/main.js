@@ -11,6 +11,10 @@ import {
 import { aiTakeTurn } from './rules/ai.js';
 import { saveToStorage, loadFromStorage, serialize, deserialize } from './rules/persistence.js';
 import { createMap2D } from './render/map2d.js';
+import { setSoundEnabled, playDice, playDefend, playConquest, playPhase, playVictory } from './render/audio.js';
+import { setAnimationsEnabled, animationsEnabled, defaultAnimationsPreference } from './render/effects.js';
+import { createSoldier } from './render/figures.js';
+import { colorFor } from './render/world.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -57,6 +61,11 @@ sun.position.set(400, 200, 160);
 scene.add(sun);
 
 const world = buildWorld(scene);
+
+setAnimationsEnabled(defaultAnimationsPreference());
+$('chk-anim').checked = animationsEnabled();
+$('chk-anim').addEventListener('change', (e) => setAnimationsEnabled(e.target.checked));
+$('chk-sound').addEventListener('change', (e) => setSoundEnabled(e.target.checked));
 
 const state = {
   game: null,
@@ -239,8 +248,17 @@ function tryApply(cmd) {
   applyCommand(game, cmd);
   const last = game.log[game.log.length - 1];
   if (last.type === 'ATTACK') {
-    flashTerritory(last.to);
-    attackEffect(last.from, last.to);
+    playDice();
+    if (last.conquered) {
+      playConquest();
+      conquestEffect(last.from, last.to);
+    } else {
+      playDefend();
+    }
+    if (animationsEnabled()) {
+      flashTerritory(last.to);
+      attackEffect(last.from, last.to);
+    }
     toast(`Würfel ${last.attackRolls.join('/')} vs ${last.defendRolls.join('/')} · Verluste ${last.attackerLoss}/${last.defenderLoss}${last.conquered ? ' · EROBERT' : ''}${last.conquered ? ' · Karte gezogen' : ''}`);
   }
   if (last.type === 'ELIMINATED') toast(`${PLAYER_NAMES[last.player]} wurde ausgeschaltet!`);
@@ -250,9 +268,45 @@ function tryApply(cmd) {
   return true;
 }
 
+function conquestEffect(from, to) {
+  if (!animationsEnabled()) return;
+  const fa = world.territoryNodes.get(from);
+  const fb = world.territoryNodes.get(to);
+  if (!fa || !fb) return;
+  const color = colorFor(state.game.owners[to]);
+  const va = fa.node.position.clone().normalize().multiplyScalar(GLOBE_RADIUS * 1.02);
+  const vb = fb.node.position.clone().normalize().multiplyScalar(GLOBE_RADIUS * 1.02);
+  const mid = va.clone().add(vb).multiplyScalar(0.5).normalize().multiplyScalar(GLOBE_RADIUS * 1.1);
+  const curve = new THREE.QuadraticBezierCurve3(va, mid, vb);
+  const movers = [];
+  for (let i = 0; i < 3; i++) {
+    const soldier = createSoldier(color);
+    soldier.scale.setScalar(1.4);
+    scene.add(soldier);
+    movers.push({ soldier, offset: i * 0.09 });
+  }
+  const start = performance.now();
+  function step() {
+    const t = (performance.now() - start) / 900;
+    if (t >= 1) {
+      for (const m of movers) scene.remove(m.soldier);
+      return;
+    }
+    for (const m of movers) {
+      const tt = Math.min(1, Math.max(0, t * 1.15 - m.offset));
+      m.soldier.position.copy(curve.getPoint(tt));
+      m.soldier.up.copy(m.soldier.position).normalize();
+      m.soldier.lookAt(curve.getPoint(Math.min(1, tt + 0.02)));
+    }
+    requestAnimationFrame(step);
+  }
+  step();
+}
+
 function checkVictory() {
   const game = state.game;
   if (game && game.winner) {
+    playVictory();
     $('victory-text').textContent = `Sieg: ${PLAYER_NAMES[game.winner] ?? game.winner}`;
     $('victory-sub').textContent = `Seed ${game.seed} · ${game.commands.length} Befehle · Replay-fähig`;
     $('victory-overlay').classList.remove('hidden');
@@ -313,6 +367,7 @@ $('btn-end-phase').addEventListener('click', () => {
   }
   state.pendingAttackFrom = null;
   state.pendingFortifyFrom = null;
+  playPhase();
   tryApply({ type: 'END_PHASE' });
 });
 $('btn-trade').addEventListener('click', () => {
@@ -473,14 +528,61 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Tastatursteuerung (Barrierefreiheit): funktioniert nicht in Eingabefeldern.
+window.addEventListener('keydown', (event) => {
+  const tag = event.target?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const game = state.game;
+  switch (event.key.toLowerCase()) {
+    case 'e':
+    case 'enter':
+      $('btn-end-phase').click();
+      break;
+    case 'k':
+      $('btn-trade').click();
+      break;
+    case 'm':
+      $('btn-map').click();
+      break;
+    case 's':
+      if (!event.ctrlKey && !event.metaKey) $('btn-save').click();
+      break;
+    case 'l':
+      $('btn-load').click();
+      break;
+    case 'n':
+      $('btn-new').click();
+      break;
+    case 'escape':
+      if (state.selected) {
+        state.pendingAttackFrom = null;
+        state.pendingFortifyFrom = null;
+        select(null);
+      } else {
+        flyToOverview();
+      }
+      break;
+    case '+':
+    case '=':
+      controls.dollyIn(0.85);
+      break;
+    case '-':
+      controls.dollyOut(0.85);
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+});
+
 function loop(now) {
   requestAnimationFrame(loop);
   stepFlyAnimation(now);
   const zoomedOut = camera.position.length() > GLOBE_RADIUS * 1.7;
   const idle = !userIsInteracting && (performance.now() - lastInteraction > 2500);
-  controls.autoRotate = zoomedOut && idle && !state.flyAnimation;
+  controls.autoRotate = animationsEnabled() && zoomedOut && idle && !state.flyAnimation;
   controls.update();
-  world.updateAnimations(now / 1000);
+  world.updateAnimations(animationsEnabled() ? now / 1000 : 0);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);

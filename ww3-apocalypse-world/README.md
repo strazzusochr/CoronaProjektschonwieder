@@ -10,7 +10,7 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 37 Tests inkl. T1–T14, 100 KI-Partien und Gebiets-Raster (node --test)
+npm test         # 40 Tests inkl. T1–T14, 100 KI-Partien, Raster und Präsentation (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -35,6 +35,14 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
   (Klick + „Hineinzoomen“).
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
+- **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
+  Würfel-, Verteidigungs-, Eroberungs- und Sieg-Klänge (WebAudio, keine Assets), Marsch-Animation
+  der Truppen bei Eroberung, Angriffslinien, Ring-Puls. **Alle Animationen überspringbar**
+  (Schalter „Animationen“, Default respektiert `prefers-reduced-motion`); der Regelzustand wird
+  vor jeder Animation festgelegt und durch sie nie verändert.
+- **Barrierefreiheit**: Tastatursteuerung (E/Enter = Phase beenden, K = Satz abgeben, M = 2D-Karte,
+  S/L = Speichern/Laden, N = neue Partie, Esc = Auswahl aufheben/Übersicht, +/− = Zoom),
+  Fokus-Rahmen, `aria-live`-Toasts, `aria-label` an Bedienelementen.
 - **Persistence** (`src/rules/persistence.js`): Save = Seed + Befehlsprotokoll; Laden =
   deterministische Rekonstruktion; Browser-Speicher + JSON-Export über die UI.
 

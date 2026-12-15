@@ -46,16 +46,18 @@
     <label><input type="checkbox" id="chk-adjacency" checked /> Verbindungen</label>
     <label><input type="checkbox" id="chk-labels" checked /> Namen</label>
     <label><input type="checkbox" id="chk-clouds" checked /> Wolken</label>
-    <button id="btn-map">2D-Karte</button>
-    <button id="btn-save">Speichern</button>
-    <button id="btn-load">Laden</button>
-    <button id="btn-new">Neue Partie</button>
+    <label><input type="checkbox" id="chk-anim" checked /> Animationen</label>
+    <label><input type="checkbox" id="chk-sound" checked /> Ton</label>
+    <button id="btn-map" aria-label="2D-Taktikübersicht öffnen">2D-Karte</button>
+    <button id="btn-save" aria-label="Partie im Browser speichern">Speichern</button>
+    <button id="btn-load" aria-label="Gespeicherte Partie laden">Laden</button>
+    <button id="btn-new" aria-label="Neue Partie starten">Neue Partie</button>
     <label><input type="checkbox" id="chk-ai" /> KI-Spieler 2</label>
   </div>
 
   <div id="map-2d-container" class="hidden"></div>
 
-  <div id="toast" class="hidden"></div>
+  <div id="toast" class="hidden" aria-live="polite"></div>
 
   <div id="victory-overlay" class="hidden">
     <div id="victory-box">

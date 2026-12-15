@@ -81,4 +81,8 @@ button:hover { background: #31456b; }
 #setup-box select, #setup-box input {
   background: #1b2536; color: #e8ecf2; border: 1px solid #3d5275; border-radius: 8px; padding: 8px;
 }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid #ffd166; outline-offset: 2px;
+}
+
 .muted { color: #9fb3c8; font-size: 12px; }
