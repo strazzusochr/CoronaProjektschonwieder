@@ -43,7 +43,7 @@ document.getElementById('app').appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 8;
+controls.minDistance = 3;
 controls.maxDistance = 600;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.35;
@@ -332,6 +332,7 @@ function select(id) {
   $('t-owner').textContent = owner ? (PLAYER_NAMES[owner] ?? owner) : 'Neutral';
   $('t-owner').style.color = PLAYER_HEX[owner ?? 'neutral'];
   $('t-armies').textContent = String(game.armies[id] ?? 0);
+  $('btn-immersive').disabled = false;
   const reinf = computeReinforcements(game, owner ?? game.currentPlayer);
   $('t-reinf').textContent = reinf.ownedContinents.includes(t.continent)
     ? `Kontinent gehalten (+${continent.bonus})` : '–';
@@ -356,6 +357,9 @@ $('t-neighbors').addEventListener('click', (event) => {
 
 $('btn-fly').addEventListener('click', () => {
   if (state.selected) flyTo(state.selected);
+});
+$('btn-immersive').addEventListener('click', () => {
+  if (state.selected) flyToImmersive(state.selected);
 });
 $('btn-overview')?.addEventListener('click', flyToOverview);
 $('btn-end-phase').addEventListener('click', () => {
@@ -488,6 +492,19 @@ function flyTo(id) {
   animateCamera(target.clone().normalize().multiplyScalar(GLOBE_RADIUS + dist), target);
 }
 
+function flyToImmersive(id) {
+  const t = territoryById(id);
+  const surface = latLonToVec3(t.lat, t.lon, GLOBE_RADIUS);
+  const normal = surface.clone().normalize();
+  const eye = surface.clone().add(normal.clone().multiplyScalar(5.5));
+  const east = new THREE.Vector3(0, 1, 0).cross(normal).normalize();
+  if (!Number.isFinite(east.x) || east.lengthSq() < 0.01) {
+    east.set(1, 0, 0);
+  }
+  const lookAhead = surface.clone().add(east.multiplyScalar(14)).normalize().multiplyScalar(GLOBE_RADIUS);
+  animateCamera(eye, lookAhead);
+}
+
 function flyToOverview() {
   animateCamera(new THREE.Vector3(0, 90, 260), new THREE.Vector3(0, 0, 0));
 }
@@ -553,6 +570,9 @@ window.addEventListener('keydown', (event) => {
     case 'n':
       $('btn-new').click();
       break;
+    case 'i':
+      if (state.selected) flyToImmersive(state.selected);
+      break;
     case 'escape':
       if (state.selected) {
         state.pendingAttackFrom = null;
@@ -583,6 +603,12 @@ function loop(now) {
   controls.autoRotate = animationsEnabled() && zoomedOut && idle && !state.flyAnimation;
   controls.update();
   world.updateAnimations(animationsEnabled() ? now / 1000 : 0);
+  if ($('chk-daynight').checked) {
+    const angle = (now / 1000) * 0.03;
+    sun.position.set(Math.cos(angle) * 420, 140, Math.sin(angle) * 420);
+  } else {
+    sun.position.set(400, 200, 160);
+  }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
