@@ -473,7 +473,10 @@ $('btn-map').addEventListener('click', () => {
   state.mapVisible = !state.mapVisible;
   $('map-2d-container').classList.toggle('hidden', !state.mapVisible);
   if (state.mapVisible && !state.board3d) {
-    state.board3d = createBoard3D($('map-2d-container'), { onSelect: (id) => { select(id); } });
+    state.board3d = createBoard3D($('map-2d-container'), {
+      onSelect: (id) => { select(id); },
+      daynightEnabled: () => $('chk-daynight').checked,
+    });
   }
   if (state.board3d) state.board3d.draw(state.game, state.selected);
 });

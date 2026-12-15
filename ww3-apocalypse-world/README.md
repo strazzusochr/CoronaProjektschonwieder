@@ -49,10 +49,13 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
 - **Kampf-Vorhersage** (`src/render/odds.js`): exakte Eroberungswahrscheinlichkeit und
   erwartete Angreifer-Verluste (geschlossene Würfelaufzählung + DP über alle Kampfverläufe,
   kein Zufall) in der Gebietsinfo während der Angriffsphase.
-- **3D-Brettübersicht** (`src/render/board3d.js`, `src/render/boardLayout.js`): abnehmbares
-  Tisch-Brett im Monopoly-Plus-Stil – 42 extrudierte Gebietsplatten mit Besitzfarbe und
-  Truppenhöhe, Namen/Zahlen als Sprites, Verbindungen; dreh- und zoombar (OrbitControls),
-  anklickbar; dieselbe Datenquelle wie die Globus-Ansicht (Taste M bzw. „3D-Brett“).
+- **3D-Brettübersicht im Monopoly-Plus-Stil** (`src/render/board3d.js`, `src/render/boardLayout.js`,
+  Referenz LbyvtfIu0YQ): abnehmbares Tisch-Brett mit Holzrand und Ozeanfläche; auf jeder
+  Gebietsplatte ein **deterministisches Häuser-Cluster** (Anzahl = Truppenstärke, Wand/Roof-Meshes),
+  Besitzfarbe als Platten- und Kantenfarbe, Namen/Zahlen als Sprites, Verbindungen als Linien;
+  **Tag/Nacht-Zyklus** (mit dem Globus-Schalter koppelbar) mit **leuchtenden Fenstern** und
+  Perimeter-Laternen, sanfter **Kamera-Schwenk** (OrbitControls, dreh- und zoombar, anklickbar);
+  Layout/Bauplätze im reinen Modul `boardLayout.js` (Taste M bzw. „3D-Brett“).
 - **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
   Würfel-, Verteidigungs-, Eroberungs- und Sieg-Klänge (WebAudio, keine Assets), Marsch-Animation
   der Truppen bei Eroberung, Angriffslinien, Ring-Puls. **Alle Animationen überspringbar**
