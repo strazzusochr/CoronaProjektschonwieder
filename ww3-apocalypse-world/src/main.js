@@ -84,6 +84,7 @@ function syncAll() {
   for (const [id] of world.territoryNodes) {
     world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
   }
+  world.updateOverlay();
   world.highlight(state.selected, state.selected ? neighborsOf(state.selected) : []);
   if (state.map2d) state.map2d.draw(game, state.selected);
   updateHud();
@@ -104,6 +105,7 @@ function syncAllAfterAI() {
   for (const [id] of world.territoryNodes) {
     world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
   }
+  world.updateOverlay();
   if (state.map2d) state.map2d.draw(game, state.selected);
   updateHud();
   checkVictory();
@@ -162,13 +164,13 @@ renderer.domElement.addEventListener('click', (event) => {
   pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const patches = [...world.territoryNodes.values()].map((n) => n.patch);
-  const hits = raycaster.intersectObjects(patches, false);
-  if (!hits.length) {
+  const hits = raycaster.intersectObject(world.overlayMesh, false);
+  const id = hits.length && hits[0].uv ? world.territoryAtUv(hits[0].uv) : null;
+  if (!id) {
     select(null);
     return;
   }
-  handleTerritoryClick(hits[0].object.userData.territoryId);
+  handleTerritoryClick(id);
 });
 
 function handleTerritoryClick(id) {

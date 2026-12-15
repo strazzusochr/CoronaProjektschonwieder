@@ -10,7 +10,7 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 31 Tests inkl. T1–T14 und 100 KI-Partien (node --test)
+npm test         # 37 Tests inkl. T1–T14, 100 KI-Partien und Gebiets-Raster (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -25,11 +25,14 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
   **Sieg** (alle 42 Gebiete). Deterministisch: Seed + Befehlsprotokoll, Würfel nur im Regelkern.
 - **KI** (`src/rules/ai.js`): spielt ausschließlich über dieselbe validierte Befehlsschnittstelle
   wie Menschen; eigene RNG (der Regel-RNG bleibt replay-neutral). Checkbox „KI-Spieler 2“.
-- **3D-Welt** (`src/render/`): Globus mit prozeduraler Erdtextur, 42 Gebiete mit **gebietsspezifischen
-  Biomen** (Eis, Taiga, Dschungel, Wüste, Savanne, Steppe, Hochgebirge, Mediterran, Inseln …,
-  `src/render/biomes.js`), **kontinentspezifische Architektur** (`src/render/cities.js`), Besitzfarben,
-  Truppen-Figuren in Formation, Banner, Schiffe auf Seerouten, Wolken, Angriffseffekte; Kamera von der
-  Planetenansicht in die Region (Klick + „Hineinzoomen“).
+- **3D-Welt** (`src/render/`): Globus mit prozeduraler Erdtextur, **echte Gebietsregionen als
+  zusammenhängende Polygone auf den Landmassen** (sphärische Voronoi-Partition um die 42
+  geografischen Ankerpunkte, `src/render/territoryRaster.js`; pixelgenaue Klick-Erkennung),
+  **gebietsspezifische Biome** (Eis, Taiga, Dschungel, Wüste, Savanne, Steppe, Hochgebirge,
+  Mediterran, Inseln …, `src/render/biomes.js`), **kontinentspezifische Architektur**
+  (`src/render/cities.js`), Besitzfarben, Truppen-Figuren in Formation, Banner, Schiffe auf
+  Seerouten, Wolken, Angriffseffekte; Kamera von der Planetenansicht in die Region
+  (Klick + „Hineinzoomen“).
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
 - **Persistence** (`src/rules/persistence.js`): Save = Seed + Befehlsprotokoll; Laden =
