@@ -10,7 +10,7 @@ import {
 } from './rules/game.js';
 import { aiTakeTurn } from './rules/ai.js';
 import { saveToStorage, loadFromStorage, serialize, deserialize } from './rules/persistence.js';
-import { createMap2D } from './render/map2d.js';
+import { createBoard3D } from './render/board3d.js';
 import { setSoundEnabled, playDice, playDefend, playConquest, playPhase, playVictory } from './render/audio.js';
 import { setAnimationsEnabled, animationsEnabled, defaultAnimationsPreference } from './render/effects.js';
 import { createSoldier } from './render/figures.js';
@@ -79,7 +79,7 @@ const state = {
   pendingAttackFrom: null,
   pendingFortifyFrom: null,
   flyAnimation: null,
-  map2d: null,
+  board3d: null,
   mapVisible: false,
 };
 
@@ -101,7 +101,7 @@ function syncAll() {
   }
   world.updateOverlay();
   world.highlight(state.selected, state.selected ? neighborsOf(state.selected) : []);
-  if (state.map2d) state.map2d.draw(game, state.selected);
+  if (state.board3d) state.board3d.draw(game, state.selected);
   updateHud();
   maybeRunAI();
 }
@@ -121,7 +121,7 @@ function syncAllAfterAI() {
     world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
   }
   world.updateOverlay();
-  if (state.map2d) state.map2d.draw(game, state.selected);
+  if (state.board3d) state.board3d.draw(game, state.selected);
   updateHud();
   checkVictory();
 }
@@ -472,10 +472,10 @@ $('chk-ai').addEventListener('change', () => syncAll());
 $('btn-map').addEventListener('click', () => {
   state.mapVisible = !state.mapVisible;
   $('map-2d-container').classList.toggle('hidden', !state.mapVisible);
-  if (state.mapVisible && !state.map2d) {
-    state.map2d = createMap2D($('map-2d-container'), { onSelect: (id) => { select(id); } });
+  if (state.mapVisible && !state.board3d) {
+    state.board3d = createBoard3D($('map-2d-container'), { onSelect: (id) => { select(id); } });
   }
-  if (state.map2d) state.map2d.draw(state.game, state.selected);
+  if (state.board3d) state.board3d.draw(state.game, state.selected);
 });
 $('btn-save').addEventListener('click', () => {
   if (!state.game) return;

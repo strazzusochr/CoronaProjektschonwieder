@@ -8,7 +8,7 @@ export const HELP_CONTROLS = [
   ['Klick auf Gebiet', 'Auswählen / Aktion ausführen'],
   ['E oder Enter', 'Phase beenden'],
   ['K', 'Kartensatz abgeben'],
-  ['M', '2D-Taktikübersicht'],
+  ['M', '3D-Brettübersicht'],
   ['I', 'Bodenansicht an/aus'],
   ['S / L', 'Speichern / Laden'],
   ['N', 'Neue Partie'],

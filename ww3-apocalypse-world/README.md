@@ -3,14 +3,14 @@
 Vollständige, spielbare 3D-Strategieumsetzung der 42-Gebiete-Welt (Blueprint-Basis
 Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Referenz:
 „Monopoly Plus“), kompletter Regelkern, KI-Gegner, Speichern/Laden, Seed-Replay,
-2D-Taktikübersicht.
+3D-Brettübersicht.
 
 ## Starten
 
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 52 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter, Spielverlauf, Hilfe, Kontinentstatus und Kampfquoten (node --test)
+npm test         # 54 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter, Spielverlauf, Hilfe, Kontinentstatus, Kampfquoten und 3D-Brett (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -49,14 +49,16 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
 - **Kampf-Vorhersage** (`src/render/odds.js`): exakte Eroberungswahrscheinlichkeit und
   erwartete Angreifer-Verluste (geschlossene Würfelaufzählung + DP über alle Kampfverläufe,
   kein Zufall) in der Gebietsinfo während der Angriffsphase.
-- **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
-  Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
+- **3D-Brettübersicht** (`src/render/board3d.js`, `src/render/boardLayout.js`): abnehmbares
+  Tisch-Brett im Monopoly-Plus-Stil – 42 extrudierte Gebietsplatten mit Besitzfarbe und
+  Truppenhöhe, Namen/Zahlen als Sprites, Verbindungen; dreh- und zoombar (OrbitControls),
+  anklickbar; dieselbe Datenquelle wie die Globus-Ansicht (Taste M bzw. „3D-Brett“).
 - **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
   Würfel-, Verteidigungs-, Eroberungs- und Sieg-Klänge (WebAudio, keine Assets), Marsch-Animation
   der Truppen bei Eroberung, Angriffslinien, Ring-Puls. **Alle Animationen überspringbar**
   (Schalter „Animationen“, Default respektiert `prefers-reduced-motion`); der Regelzustand wird
   vor jeder Animation festgelegt und durch sie nie verändert.
-- **Barrierefreiheit**: Tastatursteuerung (E/Enter = Phase beenden, K = Satz abgeben, M = 2D-Karte,
+- **Barrierefreiheit**: Tastatursteuerung (E/Enter = Phase beenden, K = Satz abgeben, M = 3D-Brett,
   S/L = Speichern/Laden, N = neue Partie, I = Bodenansicht, Esc = Auswahl aufheben/Übersicht,
   +/− = Zoom), Fokus-Rahmen, `aria-live`-Toasts, `aria-label` an Bedienelementen.
 - **Persistence** (`src/rules/persistence.js`): Save = Seed + Befehlsprotokoll; Laden =
@@ -69,7 +71,7 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
 - **Verstärkung:** Klick auf eigene Gebiete (+N im HUD); „Satz abgeben“ bei Kartenpflicht
 - **Angriff:** eigenes Gebiet (≥ 2 Truppen), dann angrenzendes feindliches
 - **Verlegen:** eigenes Gebiet, dann verbündetes (1 Truppe, 1× pro Runde)
-- Rechte Leiste: Gebietsdetails, Nachbarn (klickbar), Hineinzoomen · 2D-Karte, Speichern/Laden
+- Rechte Leiste: Gebietsdetails, Nachbarn (klickbar), Hineinzoomen · 3D-Brett, Speichern/Laden
 - Sieg-Overlay mit Replay-Hinweis; „Neue Partie“ jederzeit
 
 ## Architektur (Masterplan 3.1, Abschnitt 5)
