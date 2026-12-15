@@ -22,6 +22,8 @@ export const PLAYER_COLORS = {
   neutral: 0x8a8f98,
   red: 0xd8453c,
   blue: 0x3c78d8,
+  green: 0x3f9d4f,
+  yellow: 0xd9a441,
 };
 
 export function colorFor(owner) {

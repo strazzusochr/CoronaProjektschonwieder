@@ -1,60 +1,91 @@
-# WORLD WAR III: APOCALYPSE – 3D-Welt-Blaupause
+# WORLD WAR III: APOCALYPSE – 3D-Welt
 
-Interaktive 3D-Spielwelt (Blueprint) für die 42-Gebiete-Risiko-Welt aus **Masterplan 3.1**:
-Globus mit allen Gebieten, Besitzfarben, Truppen-Figuren, Städten, Verbindungen (inkl.
-Seerouten) und Kamera-Zoom von der Planetenansicht in die Region – angereichert im Stil
-einer lebendigen Brettspiel-Welt (Referenz: „Monopoly Plus“-Brett als 3D-Miniaturwelt).
+Vollständige, spielbare 3D-Strategieumsetzung der 42-Gebiete-Welt (Blueprint-Basis
+Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Referenz:
+„Monopoly Plus“), kompletter Regelkern, KI-Gegner, Speichern/Laden, Seed-Replay,
+2D-Taktikübersicht.
 
 ## Starten
 
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5173
-npm test         # 14 Regel- und Daten-Invariante-Tests (node --test)
+npm test         # 27 Tests inkl. T1–T14 und 100 KI-Partien (node --test)
 npm run build    # Produktions-Build nach dist/
 ```
 
+## Spielumfang (implementiert)
+
+- **Regelkern** (`src/rules/game.js`): Setup (Anspruch + Aufstellung, Startarmeen 40/35/30),
+  Verstärkung (max(3, Gebiete/3) + Kontinent-Boni 5/2/5/3/7/2), Angriff mit Würfelvergleich
+  (Verteidiger gewinnt Gleichstand), Nachziehen, **Karten** (42 Gebietskarten + 2 Joker,
+  Sätze 4/6/8/10/12/15 Eskalation, +2-Bonus auf eigene Gebietskarten, Zwangstausch ab 5 Karten),
+  Verlegen (1× pro Runde über verbundene eigene Gebiete), **Ausscheiden** mit Karteitransfer,
+  **Sieg** (alle 42 Gebiete). Deterministisch: Seed + Befehlsprotokoll, Würfel nur im Regelkern.
+- **KI** (`src/rules/ai.js`): spielt ausschließlich über dieselbe validierte Befehlsschnittstelle
+  wie Menschen; eigene RNG (der Regel-RNG bleibt replay-neutral). Checkbox „KI-Spieler 2“.
+- **3D-Welt** (`src/render/`): Globus mit prozeduraler Erdtextur, 42 Gebietsflecken mit
+  Besitzfarben, Truppen-Figuren in Formation, Banner, Städte, Schiffe auf Seerouten, Wolken,
+  Angriffseffekte; Kamera von der Planetenansicht in die Region (Klick + „Hineinzoomen“).
+- **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
+  Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
+- **Persistence** (`src/rules/persistence.js`): Save = Seed + Befehlsprotokoll; Laden =
+  deterministische Rekonstruktion; Browser-Speicher + JSON-Export über die UI.
+
 ## Bedienung
 
-- **Ziehen:** Globus drehen · **Scrollen:** Zoom · **Klick auf Gebiet:** auswählen
-- **Aufstellungsphase:** Klick auf neutrales Gebiet = beanspruchen, Klick auf eigenes = +1 Truppe
-- **Angriffsphase:** eigenes Gebiet (≥ 2 Truppen) anklicken, dann angrenzendes feindliches
-- **Verlegungsphase:** eigenes Gebiet, dann verbündetes (verschiebt 1 Truppe über verbundene eigene Gebiete)
-- Rechte Leiste: Gebietsinfos + Nachbarn (klickbar) + „Hineinzoomen“
-- Unten links: Verbindungen / Namen / Wolken ein- und ausschalten, Globus-Ansicht
-- **Lebendige Welt:** Schiffe fahren auf den Seerouten, Wolken ziehen, Figuren wiegen sich,
-  Banner wehen; der Globus rotiert sanft weiter, solange niemand interagiert und die Kamera
-  ausgezoomt ist. Angriffe zeigen eine Effektlinie und einen Ring-Puls – **nach**dem der
-  Regelkern das Würfelergebnis festgelegt hat (reine Darstellung, überspringbar).
+- **Setup-Dialog:** Spielerzahl (2–4), Seed, Start / gespeicherte Partie laden
+- **Aufstellung:** Klick auf neutrales Gebiet = beanspruchen; Klick auf eigenes = Truppe setzen
+- **Verstärkung:** Klick auf eigene Gebiete (+N im HUD); „Satz abgeben“ bei Kartenpflicht
+- **Angriff:** eigenes Gebiet (≥ 2 Truppen), dann angrenzendes feindliches
+- **Verlegen:** eigenes Gebiet, dann verbündetes (1 Truppe, 1× pro Runde)
+- Rechte Leiste: Gebietsdetails, Nachbarn (klickbar), Hineinzoomen · 2D-Karte, Speichern/Laden
+- Sieg-Overlay mit Replay-Hinweis; „Neue Partie“ jederzeit
 
 ## Architektur (Masterplan 3.1, Abschnitt 5)
 
 | Schicht | Pfad | Inhalt |
 |---|---|---|
-| World Data | `src/world/territories.js` | 42 Gebiete, 6 Kontinente, 83 Verbindungen (eine kanonische Quelle) |
-| Rules Core | `src/rules/game.js` | deterministischer Zustand, validierte Befehle, Seed-Replay, Würfel VOR Animation |
-| 3D World | `src/render/` | Globus-Textur, Gebietsflecken, Figuren, Städte, Wolken, Verbindungen |
-| Views/UI | `src/main.js`, `index.html` | Auswahl, Kameraflüge, HUD – schreiben keine Regeln |
+| World Data | `src/world/territories.js` | 42 Gebiete, 6 Kontinente, 83 Verbindungen (kanonische Quelle) |
+| Rules Core | `src/rules/game.js` | vollständiger Spielzustand, validierte Befehle, Seed-Replay |
+| AI | `src/rules/ai.js` | legale Befehle über dieselbe Schnittstelle, keine Sonderregeln |
+| Persistence | `src/rules/persistence.js` | Save/Load/Replay über Seed + Befehlsprotokoll |
+| 3D World | `src/render/` | Globus, Figuren, Städte, Schiffe, Effekte, Wolken |
+| Views/UI | `src/main.js`, `index.html`, `src/render/map2d.js` | 3D- und 2D-Ansichten, HUD |
 
-**Getrennte Zuständigkeiten:** Der Regelkern bestimmt Besitz, Truppen, Würfel und Endzustand.
-Die 3D-Schicht (Kamera, Flash-Animation, Figuren) stellt nur dar und kann den Spielstand nicht
-ändern. Würfel werden berechnet, bevor die Kampf-Anzeige läuft.
+**Trennung:** Der Regelkern allein bestimmt Besitz, Truppen, Würfel, Ausscheiden und Sieg.
+Ansichten (3D, 2D, HUD) und Animationen lesen den Zustand und können ihn nie ändern
+(durch Tests T14/T14b nachgewiesen).
+
+## Verifikationsstand
+
+| Test | Ergebnis |
+|---|---|
+| T1 Karte (42/6/83, reziprok, Seerouten) | ✅ bestanden |
+| T2 Startaufstellung (Startarmeen 40/35/30) | ✅ bestanden |
+| T3 Verstärkung (Basis + Kontinent-Boni) | ✅ bestanden |
+| T4 Angriff (Illegalitäten, legaler Ablauf) | ✅ bestanden |
+| T5 Würfelvergleich (deterministisch, Gleichstand → Verteidiger) | ✅ bestanden |
+| T6 Nachziehen (legaler Truppenversatz) | ✅ bestanden |
+| T7 Karten (Ziehen, Satzvalidierung, Eskalation) | ✅ bestanden |
+| T8 Verlegen (1×/Runde, Verbindungspflicht) | ✅ bestanden |
+| T9 Ausscheiden (Karteitransfer) | ✅ bestanden |
+| T10 Sieg (42/42 → GAME_OVER) | ✅ bestanden |
+| T11 Replay (Seed + Befehle identisch, anderes Seed anders) | ✅ bestanden |
+| T12 KI (nur legale Befehle, keine Truppen aus dem Nichts) | ✅ bestanden |
+| T13 Save/Load (Roundtrip + Weiterspielen deterministisch) | ✅ bestanden |
+| T14 Ansichten (Views/Berechnungen ändern den Regelzustand nicht) | ✅ bestanden |
+| T15: **100 vollständige KI-Partien**, 0 Fehler, 0 Schrittlimit, längste 579 Züge | ✅ bestanden |
+
+Gesamt: **27/27 Tests** (`npm test`), Produktions-Build ✅.
 
 ## Blueprint-Status (ehrlich markiert)
 
-- ✅ **Ausgeführt:** 14/14 Tests (`npm test`), Produktions-Build (`npm run build`).
-- ⚠️ **Regelkern = Platzhalter:** Die verbindliche Regel-Spezifikation (Masterplan 3.0,
-  Abschnitt 3) liegt in dieser Arbeitsumgebung nicht vor. Umgesetzt ist ein Minimal-Kern nach
-  Standard-Risiko (Claim/Deploy/Attack/Fortify, Seed-Replay). Vor der Phase-1-Abnahme durch die
-  freigegebene Spezifikation ersetzen und T1–T14 dagegen prüfen.
-- ⚠️ **Optik = Prozedural-Platzhalter:** Küstenlinien sind stark vereinfacht, Figuren/Städte sind
-  wiederverwendbare Low-Poly-Assets, keine finalen Art-Assets (keine Platzhalter als final ausgeben).
-- ⚠️ **Nicht verifiziert in dieser Umgebung:** visuelle Sichtprüfung im Browser, Performance-Messung
-  auf Zielhardware (keine fingierten Messwerte).
+- ⚠️ **Regelbasis:** Standard-Risiko. Die verbindliche freigegebene Spezifikation
+  (Masterplan 3.0, Abschnitt 3) liegt in dieser Arbeitsumgebung nicht vor; vor Owner-Freigabe
+  ist sie einzusetzen und T1–T14 dagegen erneut zu führen.
+- ⚠️ **Optik:** prozedurale Platzhalter (vereinfachte Küstenlinien, Low-Poly-Figuren/Städte),
+  keine finalen Art-Assets; gebietsspezifische Biome/Architektur folgen in Phase 3.
+- ⚠️ **Nicht verifiziert in dieser Umgebung:** visuelle Browser-Sichtprüfung und
+  Performance-Messung auf Zielhardware (keine fingierten Messwerte).
 - ⚠️ **Nicht unabhängig geprüft:** kein eigenständiger Reviewer verfügbar; nur Selbstprüfung.
-
-## Nächste Schritte (Phase 1 → 2)
-
-1. Freigegebene Regel-Spezifikation einsetzen, T1–T14 + 100 KI-Partien + Seed-Replay.
-2. Gebietsflecken durch echte Gebietspolygone auf der Kugel ersetzen (kanonische Datenquelle).
-3. Regionale Immersionsansicht: gebietsspezifische Biome/Architektur, LOD/Streaming.

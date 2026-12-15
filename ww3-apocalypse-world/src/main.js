@@ -1,17 +1,28 @@
-// Einstieg: Szene, Kamera, Auswahl, Kameraflüge und Anbindung des Minimal-Regelkerns.
+// Einstieg: Szene, Kamera, Auswahl, Kameraflüge, kompletter Spielablauf über den Regelkern.
 // Views ändern nie den Spielstand – sie stellen ihn nur dar (Masterplan 3.1, Abschnitt 3).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildWorld, latLonToVec3, colorFor, GLOBE_RADIUS } from './render/world.js';
+import { buildWorld, latLonToVec3, GLOBE_RADIUS } from './render/world.js';
 import { neighborsOf, CONTINENTS, territoryById } from './world/territories.js';
-import { createGame, applyCommand, validateCommand, PHASES } from './rules/game.js';
+import {
+  createGame, applyCommand, validateCommand, PHASES, computeReinforcements,
+  mustTrade, findSet, setSetValue,
+} from './rules/game.js';
+import { aiTakeTurn } from './rules/ai.js';
+import { saveToStorage, loadFromStorage, serialize, deserialize } from './rules/persistence.js';
+import { createMap2D } from './render/map2d.js';
 
 const PHASE_LABELS = {
-  [PHASES.DEPLOY]: 'Aufstellung (Klick: beanspruchen / 1 Truppe setzen)',
-  [PHASES.ATTACK]: 'Angriff (eigenes Gebiet, dann angrenzendes feindliches anklicken)',
-  [PHASES.FORTIFY]: 'Verlegen (eigenes Gebiet, dann verbündetes anklicken – 1 Truppe)',
+  [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
+  [PHASES.SETUP_PLACE]: 'Aufstellung: verbleibende Truppen setzen (Klick auf eigene Gebiete)',
+  [PHASES.REINFORCE]: 'Verstärkung: Truppen setzen (Klick auf eigene Gebiete)',
+  [PHASES.ATTACK]: 'Angriff: eigenes Gebiet, dann angrenzendes feindliches anklicken',
+  [PHASES.FORTIFY]: 'Verlegen: eigenes Gebiet, dann verbündetes anklicken (1 Truppe)',
   [PHASES.GAME_OVER]: 'Partie beendet',
 };
+
+const PLAYER_NAMES = { red: 'Rot', blue: 'Blau', green: 'Grün', yellow: 'Gelb' };
+const PLAYER_HEX = { red: '#d8453c', blue: '#3c78d8', green: '#3f9d4f', yellow: '#d9a441', neutral: '#8a8f98' };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070c);
@@ -32,15 +43,13 @@ controls.minDistance = 8;
 controls.maxDistance = 600;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.35;
-renderer.domElement.addEventListener('pointerdown', () => {
-  userIsInteracting = true;
-});
+let userIsInteracting = false;
+let lastInteraction = 0;
+renderer.domElement.addEventListener('pointerdown', () => { userIsInteracting = true; });
 renderer.domElement.addEventListener('pointerup', () => {
   userIsInteracting = false;
   lastInteraction = performance.now();
 });
-let userIsInteracting = false;
-let lastInteraction = 0;
 
 scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a2330, 0.85));
 const sun = new THREE.DirectionalLight(0xfff3d6, 2.2);
@@ -49,39 +58,107 @@ scene.add(sun);
 
 const world = buildWorld(scene);
 
-const game = createGame({ seed: 20240117, playerIds: ['red', 'blue'] });
-seedOpeningPosition();
-
-function seedOpeningPosition() {
-  const ids = [...world.territoryNodes.keys()];
-  let i = 0;
-  for (const id of ids) {
-    const owner = game.playerIds[i % 2];
-    applyCommand(game, { type: 'CLAIM', territory: id });
-    applyCommand(game, { type: 'DEPLOY', territory: id, count: 1 + ((i * 7) % 5) });
-    i++;
-  }
-  syncWorldFromRules();
-}
-
-function syncWorldFromRules() {
-  for (const [id] of world.territoryNodes) {
-    world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
-  }
-  updateHud();
-}
-
 const state = {
+  game: null,
   selected: null,
   pendingAttackFrom: null,
   pendingFortifyFrom: null,
   flyAnimation: null,
+  map2d: null,
+  mapVisible: false,
 };
+
+const $ = (id) => document.getElementById(id);
+
+function startGame(playerCount, seed) {
+  const ids = ['red', 'blue', 'green', 'yellow'].slice(0, playerCount);
+  state.game = createGame({ seed, playerIds: ids });
+  state.selected = null;
+  syncAll();
+  toast(`Neue Partie gestartet (Seed ${seed}, ${playerCount} Spieler).`);
+}
+
+function syncAll() {
+  const game = state.game;
+  if (!game) return;
+  for (const [id] of world.territoryNodes) {
+    world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
+  }
+  world.highlight(state.selected, state.selected ? neighborsOf(state.selected) : []);
+  if (state.map2d) state.map2d.draw(game, state.selected);
+  updateHud();
+  maybeRunAI();
+}
+
+function maybeRunAI() {
+  const game = state.game;
+  if (!game || game.winner) return;
+  const aiEnabled = $('chk-ai').checked && game.playerIds.length >= 2;
+  if (!aiEnabled || game.currentPlayer !== game.playerIds[1]) return;
+  aiTakeTurn(game);
+  syncAllAfterAI();
+}
+
+function syncAllAfterAI() {
+  const game = state.game;
+  for (const [id] of world.territoryNodes) {
+    world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
+  }
+  if (state.map2d) state.map2d.draw(game, state.selected);
+  updateHud();
+  checkVictory();
+}
+
+function updateHud() {
+  const game = state.game;
+  if (!game) return;
+  $('hud-phase').textContent = PHASE_LABELS[game.phase] ?? game.phase;
+  $('hud-player').textContent = PLAYER_NAMES[game.currentPlayer] ?? game.currentPlayer;
+  $('hud-player').style.color = PLAYER_HEX[game.currentPlayer] ?? '#fff';
+  if (game.phase === PHASES.SETUP_CLAIM || game.phase === PHASES.SETUP_PLACE) {
+    $('hud-pool-label').textContent = 'Unplatziert';
+    $('hud-reserves').textContent = String(game.unplaced[game.currentPlayer] ?? 0);
+  } else {
+    $('hud-pool-label').textContent = 'Reserven';
+    $('hud-reserves').textContent = String(game.reserves[game.currentPlayer] ?? 0);
+  }
+  const hand = game.players.find((p) => p.id === game.currentPlayer).cards;
+  $('hud-cards').textContent = String(hand.length);
+  $('btn-trade').classList.toggle('hidden', !(game.phase === PHASES.REINFORCE && findSet(hand)));
+  renderCardsPanel(hand);
+  if (game.phase === PHASES.REINFORCE) {
+    const reinf = computeReinforcements(game, game.currentPlayer);
+    $('hud-phase').textContent += ` (+${reinf.total})`;
+  }
+  if (game.phase === PHASES.REINFORCE && mustTrade(game, game.currentPlayer)) {
+    $('hud-phase').textContent += ' · SATZ PFLICHT';
+  }
+}
+
+function renderCardsPanel(hand) {
+  const panel = $('cards-panel');
+  if (!hand || hand.length === 0) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  const list = $('cards-list');
+  list.innerHTML = '';
+  for (const card of hand) {
+    const el = document.createElement('span');
+    el.className = 'card-chip';
+    el.textContent = card.territory
+      ? `${territoryById(card.territory).name} · ${card.symbol}`
+      : `Joker`;
+    list.appendChild(el);
+  }
+}
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 renderer.domElement.addEventListener('click', (event) => {
+  if (!state.game) return;
   pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
@@ -91,88 +168,101 @@ renderer.domElement.addEventListener('click', (event) => {
     select(null);
     return;
   }
-  const id = hits[0].object.userData.territoryId;
-  handleTerritoryClick(id);
+  handleTerritoryClick(hits[0].object.userData.territoryId);
 });
 
 function handleTerritoryClick(id) {
-  const owners = game.owners[id];
-  if (game.phase === PHASES.DEPLOY) {
-    if (owners === null && game.reserves[game.currentPlayer] > 0) {
-      applyCommand(game, { type: 'CLAIM', territory: id });
-      syncWorldFromRules();
-      select(id);
-      return;
-    }
-    if (owners === game.currentPlayer && game.reserves[game.currentPlayer] > 0) {
-      applyCommand(game, { type: 'DEPLOY', territory: id, count: 1 });
-      syncWorldFromRules();
-      select(id);
-      return;
-    }
+  const game = state.game;
+  const owner = game.owners[id];
+  const cur = game.currentPlayer;
+  if (game.phase === PHASES.SETUP_CLAIM && owner === null) {
+    tryApply({ type: 'CLAIM', territory: id });
+    select(id);
+    return;
   }
-  if (game.phase === PHASES.ATTACK && owners === game.currentPlayer && (game.armies[id] ?? 0) >= 2) {
+  if (game.phase === PHASES.SETUP_PLACE && owner === cur) {
+    tryApply({ type: 'DEPLOY', territory: id, count: 1 });
+    select(id);
+    return;
+  }
+  if (game.phase === PHASES.REINFORCE && owner === cur) {
+    tryApply({ type: 'DEPLOY', territory: id, count: 1 });
+    select(id);
+    return;
+  }
+  if (game.phase === PHASES.ATTACK && owner === cur && game.armies[id] >= 2) {
     state.pendingAttackFrom = id;
     select(id);
     return;
   }
   if (game.phase === PHASES.ATTACK && state.pendingAttackFrom
-      && owners !== game.currentPlayer
-      && neighborsOf(state.pendingAttackFrom).includes(id)) {
-    tryAttack(state.pendingAttackFrom, id);
+      && owner !== cur && neighborsOf(state.pendingAttackFrom).includes(id)) {
+    const from = state.pendingAttackFrom;
+    tryApply({
+      type: 'ATTACK', from, to: id,
+      dice: Math.min(3, game.armies[from] - 1),
+      defendDice: Math.min(2, game.armies[id]),
+      occupyWith: Math.max(Math.min(3, game.armies[from] - 1), Math.ceil(game.armies[from] / 2)),
+    });
+    state.pendingAttackFrom = from;
     return;
   }
-  if (game.phase === PHASES.FORTIFY && owners === game.currentPlayer) {
+  if (game.phase === PHASES.FORTIFY && owner === cur) {
     if (!state.pendingFortifyFrom) {
       state.pendingFortifyFrom = id;
       select(id);
       return;
     }
     if (state.pendingFortifyFrom !== id) {
-      tryFortify(state.pendingFortifyFrom, id);
+      tryApply({ type: 'FORTIFY', from: state.pendingFortifyFrom, to: id, count: 1 });
+      state.pendingFortifyFrom = null;
       return;
     }
   }
   select(id);
 }
 
-function tryAttack(from, to) {
-  const cmd = {
-    type: 'ATTACK', from, to,
-    dice: Math.min(3, game.armies[from] - 1),
-    defendDice: game.owners[to] !== null ? Math.min(2, game.armies[to]) : 0,
-    occupyWith: 1,
-  };
-  if (!validateCommand(game, cmd).ok) {
-    toast('Ungültiger Angriff.');
-    return;
+function tryApply(cmd) {
+  const game = state.game;
+  const check = validateCommand(game, cmd);
+  if (!check.ok) {
+    const hints = {
+      'must-trade-set': 'Zuerst einen Kartensatz abgeben (Button „Satz abgeben“).',
+      'empty-pool': 'Keine Truppen mehr verfügbar.',
+      'already-fortified': 'Verlegen wurde in dieser Runde bereits genutzt.',
+    };
+    toast(hints[check.code] ?? `Ungültig: ${check.code}`);
+    return false;
   }
   applyCommand(game, cmd);
-  syncWorldFromRules();
-  flashTerritory(to);
-  attackEffect(from, to);
   const last = game.log[game.log.length - 1];
-  toast(`Würfel: ${last.attackRolls.join('/')} gegen ${last.defendRolls.join('/') || '–'} · Verluste: ${last.attackerLoss}/${last.defenderLoss}${last.conquered ? ' · EROBERT' : ''}`);
-  state.pendingAttackFrom = from;
-  if (game.phase === PHASES.GAME_OVER) toast(`Sieg: ${game.winner}`);
+  if (last.type === 'ATTACK') {
+    flashTerritory(last.to);
+    attackEffect(last.from, last.to);
+    toast(`Würfel ${last.attackRolls.join('/')} vs ${last.defendRolls.join('/')} · Verluste ${last.attackerLoss}/${last.defenderLoss}${last.conquered ? ' · EROBERT' : ''}${last.conquered ? ' · Karte gezogen' : ''}`);
+  }
+  if (last.type === 'ELIMINATED') toast(`${PLAYER_NAMES[last.player]} wurde ausgeschaltet!`);
+  if (last.type === 'CARD_TERRITORY_BONUS') toast(`Karten-Bonus: +2 auf ${territoryById(last.territory).name}`);
+  syncAll();
+  checkVictory();
+  return true;
 }
 
-function tryFortify(from, to) {
-  const cmd = { type: 'FORTIFY', from, to, count: 1 };
-  if (!validateCommand(game, cmd).ok) {
-    toast('Verlegen nicht möglich (nur über eigene, verbundene Gebiete).');
-    return;
+function checkVictory() {
+  const game = state.game;
+  if (game && game.winner) {
+    $('victory-text').textContent = `Sieg: ${PLAYER_NAMES[game.winner] ?? game.winner}`;
+    $('victory-sub').textContent = `Seed ${game.seed} · ${game.commands.length} Befehle · Replay-fähig`;
+    $('victory-overlay').classList.remove('hidden');
   }
-  applyCommand(game, cmd);
-  syncWorldFromRules();
-  state.pendingFortifyFrom = null;
 }
 
 function select(id) {
   state.selected = id;
+  const game = state.game;
   const neighborIds = id ? neighborsOf(id) : [];
   world.highlight(id, neighborIds);
-  const panel = document.getElementById('territory-info');
+  const panel = $('territory-info');
   if (!id) {
     panel.classList.add('hidden');
     return;
@@ -181,24 +271,26 @@ function select(id) {
   const continent = CONTINENTS[t.continent];
   const owner = game.owners[id];
   panel.classList.remove('hidden');
-  document.getElementById('t-name').textContent = t.name;
-  document.getElementById('t-continent').textContent = `${continent.name} · Bonus +${continent.bonus}`;
-  const ownerLabel = owner ? (owner === 'red' ? 'Rote Fraktion' : 'Blaue Fraktion') : 'Neutral';
-  document.getElementById('t-owner').textContent = ownerLabel;
-  document.getElementById('t-owner').style.color = `#${colorFor(owner).toString(16).padStart(6, '0')}`;
-  document.getElementById('t-armies').textContent = String(game.armies[id] ?? 0);
-  const neighborsEl = document.getElementById('t-neighbors');
+  $('t-name').textContent = t.name;
+  $('t-continent').textContent = `${continent.name} · Kontinent-Bonus +${continent.bonus}`;
+  $('t-owner').textContent = owner ? (PLAYER_NAMES[owner] ?? owner) : 'Neutral';
+  $('t-owner').style.color = PLAYER_HEX[owner ?? 'neutral'];
+  $('t-armies').textContent = String(game.armies[id] ?? 0);
+  const reinf = computeReinforcements(game, owner ?? game.currentPlayer);
+  $('t-reinf').textContent = reinf.ownedContinents.includes(t.continent)
+    ? `Kontinent gehalten (+${continent.bonus})` : '–';
+  const neighborsEl = $('t-neighbors');
   neighborsEl.innerHTML = '';
   for (const n of neighborIds) {
     const btn = document.createElement('button');
     btn.className = 'neighbor-link';
-    btn.textContent = territoryById(n).name;
+    btn.textContent = `${territoryById(n).name} (${game.armies[n]})`;
     btn.dataset.id = n;
     neighborsEl.appendChild(btn);
   }
 }
 
-document.getElementById('t-neighbors').addEventListener('click', (event) => {
+$('t-neighbors').addEventListener('click', (event) => {
   const id = event.target?.dataset?.id;
   if (id) {
     select(id);
@@ -206,23 +298,86 @@ document.getElementById('t-neighbors').addEventListener('click', (event) => {
   }
 });
 
-document.getElementById('btn-fly').addEventListener('click', () => {
+$('btn-fly').addEventListener('click', () => {
   if (state.selected) flyTo(state.selected);
 });
-document.getElementById('btn-overview').addEventListener('click', flyToOverview);
-document.getElementById('btn-end-phase').addEventListener('click', () => {
-  applyCommand(game, { type: 'END_PHASE' });
+$('btn-overview')?.addEventListener('click', flyToOverview);
+$('btn-end-phase').addEventListener('click', () => {
+  const game = state.game;
+  if (!game) return;
+  if (game.phase === PHASES.SETUP_PLACE && game.unplaced[game.currentPlayer] > 0) {
+    toast('Zuerst alle Truppen platzieren.');
+    return;
+  }
   state.pendingAttackFrom = null;
   state.pendingFortifyFrom = null;
-  if (game.phase === PHASES.DEPLOY && game.reserves[game.currentPlayer] <= 0) {
-    applyCommand(game, { type: 'END_PHASE' });
-  }
-  syncWorldFromRules();
-  toast(`Phase: ${game.phase} · am Zug: ${game.currentPlayer === 'red' ? 'Rot' : 'Blau'}`);
+  tryApply({ type: 'END_PHASE' });
 });
-document.getElementById('chk-adjacency').addEventListener('change', (e) => world.setAdjacencyVisible(e.target.checked));
-document.getElementById('chk-labels').addEventListener('change', (e) => world.setLabelsVisible(e.target.checked));
-document.getElementById('chk-clouds').addEventListener('change', (e) => world.setCloudsVisible(e.target.checked));
+$('btn-trade').addEventListener('click', () => {
+  const game = state.game;
+  const hand = game.players.find((p) => p.id === game.currentPlayer).cards;
+  const set = findSet(hand);
+  if (!set) {
+    toast('Kein gültiger Satz auf der Hand.');
+    return;
+  }
+  const value = setSetValue(game.tradedSets);
+  tryApply({ type: 'TRADE_SET', cardIndexes: set });
+  toast(`Satz abgegeben: +${value} Reserven.`);
+});
+$('chk-adjacency').addEventListener('change', (e) => world.setAdjacencyVisible(e.target.checked));
+$('chk-labels').addEventListener('change', (e) => world.setLabelsVisible(e.target.checked));
+$('chk-clouds').addEventListener('change', (e) => world.setCloudsVisible(e.target.checked));
+$('chk-ai').addEventListener('change', () => syncAll());
+$('btn-map').addEventListener('click', () => {
+  state.mapVisible = !state.mapVisible;
+  $('map-2d-container').classList.toggle('hidden', !state.mapVisible);
+  if (state.mapVisible && !state.map2d) {
+    state.map2d = createMap2D($('map-2d-container'), { onSelect: (id) => { select(id); } });
+  }
+  if (state.map2d) state.map2d.draw(state.game, state.selected);
+});
+$('btn-save').addEventListener('click', () => {
+  if (!state.game) return;
+  const ok = saveToStorage(state.game);
+  toast(ok ? 'Partie im Browser gespeichert.' : 'Speichern nicht möglich (kein localStorage).');
+});
+$('btn-load').addEventListener('click', () => {
+  const loaded = loadFromStorage();
+  if (!loaded) {
+    toast('Kein gespeichertes Spiel gefunden.');
+    return;
+  }
+  state.game = loaded;
+  state.selected = null;
+  $('setup-overlay').classList.add('hidden');
+  syncAll();
+  toast('Partie geladen.');
+});
+$('btn-new').addEventListener('click', () => $('setup-overlay').classList.remove('hidden'));
+$('btn-again').addEventListener('click', () => {
+  $('victory-overlay').classList.add('hidden');
+  $('setup-overlay').classList.remove('hidden');
+});
+$('btn-start').addEventListener('click', () => {
+  const count = Number($('sel-players').value);
+  const seed = Number($('inp-seed').value) || 1;
+  $('setup-overlay').classList.add('hidden');
+  $('victory-overlay').classList.add('hidden');
+  startGame(count, seed);
+});
+$('btn-continue').addEventListener('click', () => {
+  const loaded = loadFromStorage();
+  if (!loaded) {
+    toast('Kein gespeichertes Spiel gefunden.');
+    return;
+  }
+  state.game = loaded;
+  state.selected = null;
+  $('setup-overlay').classList.add('hidden');
+  syncAll();
+  toast('Partie geladen.');
+});
 
 function flashTerritory(id) {
   const node = world.territoryNodes.get(id);
@@ -250,9 +405,7 @@ function attackEffect(from, to) {
   const mid = va.clone().add(vb).multiplyScalar(0.5).normalize().multiplyScalar(GLOBE_RADIUS * 1.12);
   const curve = new THREE.QuadraticBezierCurve3(va, mid, vb);
   const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(40));
-  const mat = new THREE.LineBasicMaterial({
-    color: 0xff7043, transparent: true, opacity: 0.95, linewidth: 2,
-  });
+  const mat = new THREE.LineBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.95 });
   const line = new THREE.Line(geo, mat);
   scene.add(line);
   const start = performance.now();
@@ -275,8 +428,7 @@ function flyTo(id) {
   const target = latLonToVec3(t.lat, t.lon, GLOBE_RADIUS);
   const rDeg = (t.r * Math.PI) / 180 * GLOBE_RADIUS;
   const dist = Math.max(14, rDeg * 4.2);
-  const eye = target.clone().normalize().multiplyScalar(GLOBE_RADIUS + dist);
-  animateCamera(eye, target);
+  animateCamera(target.clone().normalize().multiplyScalar(GLOBE_RADIUS + dist), target);
 }
 
 function flyToOverview() {
@@ -304,19 +456,13 @@ function stepFlyAnimation(now) {
   if (raw >= 1) state.flyAnimation = null;
 }
 
-function updateHud() {
-  document.getElementById('hud-phase').textContent = PHASE_LABELS[game.phase] ?? game.phase;
-  document.getElementById('hud-player').textContent = game.currentPlayer === 'red' ? 'Rote Fraktion' : 'Blaue Fraktion';
-  document.getElementById('hud-reserves').textContent = String(game.reserves[game.currentPlayer] ?? 0);
-}
-
 let toastTimer = null;
 function toast(message) {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = message;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
 }
 
 window.addEventListener('resize', () => {
@@ -336,6 +482,3 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
-
-syncWorldFromRules();
-toast('Blaupause-Welt geladen: 42 Gebiete, 6 Kontinente. Klicke ein Gebiet an.');
