@@ -5,6 +5,7 @@ import { TERRITORIES, CONNECTIONS, CONTINENTS, territoryById } from '../world/te
 import { createEarthCanvas, buildTexture, createCloudTexture } from './earthTexture.js';
 import { createSoldier, layoutFormation, createBanner, animateFigures } from './figures.js';
 import { createCityCluster } from './cities.js';
+import { biomeColors } from './biomes.js';
 
 export const GLOBE_RADIUS = 100;
 
@@ -149,8 +150,8 @@ export function buildWorld(scene) {
       const patch = new THREE.Mesh(
         geo.clone(),
         new THREE.MeshStandardMaterial({
-          color: PLAYER_COLORS.neutral, transparent: true, opacity: 0.42,
-          roughness: 0.6, side: THREE.DoubleSide,
+          color: biomeColors(t.id).ground, transparent: true, opacity: 0.5,
+          roughness: 0.75, side: THREE.DoubleSide,
         }),
       );
       patch.userData.territoryId = t.id;
@@ -168,7 +169,7 @@ export function buildWorld(scene) {
       label.position.set(0, 0, rDeg * 0.9 + 2.2);
       node.add(label);
 
-      const city = createCityCluster(0xffffff, hash(t.id));
+      const city = createCityCluster(t.continent, hash(t.id));
       city.rotation.x = -Math.PI / 2;
       city.position.set(0, 0.4, -rDeg * 0.25);
       city.scale.setScalar(Math.max(0.55, rDeg / 9));
@@ -251,9 +252,16 @@ export function buildWorld(scene) {
     node.owner = owner;
     node.armies = armies;
     const color = colorFor(owner);
-    node.patch.material.color.setHex(color);
-    node.patch.material.opacity = 0.55;
-    node.ring.material.color.setHex(color);
+    const biome = biomeColors(id).ground;
+    const owned = owner && owner !== 'neutral';
+    if (owned) {
+      node.patch.material.color.setHex(color).lerp(new THREE.Color(biome), 0.38);
+      node.patch.material.opacity = 0.6;
+    } else {
+      node.patch.material.color.setHex(biome);
+      node.patch.material.opacity = 0.5;
+    }
+    node.ring.material.color.setHex(owned ? color : 0xdfe6ee);
 
     node.node.remove(node.label);
     node.label.material.map.dispose();
