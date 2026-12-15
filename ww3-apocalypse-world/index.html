@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WORLD WAR III: APOCALYPSE – 3D-Welt</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <header id="hud-top">
+    <div>
+      <h1>WORLD WAR III: APOCALYPSE</h1>
+      <p class="subtitle">42 Gebiete · 6 Kontinente · Seed-Replay</p>
+    </div>
+    <div id="hud-state">
+      <div><span class="label">Phase</span><span id="hud-phase">–</span></div>
+      <div><span class="label">Am Zug</span><span id="hud-player">–</span></div>
+      <div><span class="label" id="hud-pool-label">Reserven</span><span id="hud-reserves">–</span></div>
+      <div><span class="label">Karten</span><span id="hud-cards">–</span></div>
+      <button id="btn-trade" class="hidden">Satz abgeben</button>
+      <button id="btn-end-phase">Phase beenden</button>
+    </div>
+  </header>
+
+  <aside id="territory-info" class="hidden">
+    <h2 id="t-name">–</h2>
+    <p id="t-continent" class="muted">–</p>
+    <dl>
+      <dt>Besitz</dt><dd id="t-owner">–</dd>
+      <dt>Truppen</dt><dd id="t-armies">–</dd>
+      <dt>Nachschub</dt><dd id="t-reinf">–</dd>
+    </dl>
+    <h3>Angrenzend an</h3>
+    <div id="t-neighbors"></div>
+    <button id="btn-fly">Hineinzoomen</button>
+  </aside>
+
+  <aside id="cards-panel" class="hidden">
+    <h3>Deine Karten</h3>
+    <div id="cards-list"></div>
+  </aside>
+
+  <div id="hud-options">
+    <label><input type="checkbox" id="chk-adjacency" checked /> Verbindungen</label>
+    <label><input type="checkbox" id="chk-labels" checked /> Namen</label>
+    <label><input type="checkbox" id="chk-clouds" checked /> Wolken</label>
+    <button id="btn-map">2D-Karte</button>
+    <button id="btn-save">Speichern</button>
+    <button id="btn-load">Laden</button>
+    <button id="btn-new">Neue Partie</button>
+    <label><input type="checkbox" id="chk-ai" /> KI-Spieler 2</label>
+  </div>
+
+  <div id="map-2d-container" class="hidden"></div>
+
+  <div id="toast" class="hidden"></div>
+
+  <div id="victory-overlay" class="hidden">
+    <div id="victory-box">
+      <h2 id="victory-text">–</h2>
+      <p id="victory-sub" class="muted"></p>
+      <button id="btn-again">Neue Partie</button>
+    </div>
+  </div>
+
+  <div id="setup-overlay">
+    <div id="setup-box">
+      <h2>WORLD WAR III: APOCALYPSE</h2>
+      <p class="muted">3D-Strategie nach dem 42-Gebiete-Regelkern</p>
+      <label>Spieler
+        <select id="sel-players">
+          <option value="2" selected>2 (Rot vs. Blau)</option>
+          <option value="3">3 (+ Grün)</option>
+          <option value="4">4 (+ Gelb)</option>
+        </select>
+      </label>
+      <label>Seed
+        <input type="number" id="inp-seed" value="20240117" />
+      </label>
+      <button id="btn-start">Partie starten</button>
+      <button id="btn-continue">Gespeichertes Spiel laden</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

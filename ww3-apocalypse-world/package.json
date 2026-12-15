@@ -1,0 +1,19 @@
+{
+  "name": "ww3-apocalypse-world",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "3D-Welt-Blaupause für WORLD WAR III: APOCALYPSE (42 Gebiete, 6 Kontinente)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
