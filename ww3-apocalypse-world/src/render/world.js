@@ -5,6 +5,10 @@ import { TERRITORIES, CONNECTIONS, CONTINENTS, territoryById } from '../world/te
 import { createEarthCanvas, buildTexture, createCloudTexture } from './earthTexture.js';
 import { createSoldier, layoutFormation, createBanner, animateFigures } from './figures.js';
 import { createCityCluster } from './cities.js';
+import { biomeColors } from './biomes.js';
+import { createTerritoryRaster } from './territoryRaster.js';
+import { TERRITORIES as ALL_TERRITORIES } from '../world/territories.js';
+import { createWeather } from './weather.js';
 
 export const GLOBE_RADIUS = 100;
 
@@ -75,12 +79,18 @@ export function buildWorld(scene) {
     seaRoutes: [],
     ships: [],
     cloudMesh: null,
+    highlightId: null,
+    highlightNeighbors: [],
     setTerritoryState,
     highlight,
     setAdjacencyVisible,
     setLabelsVisible,
     setCloudsVisible,
     updateAnimations,
+    updateOverlay,
+    territoryAtUv,
+    setWeatherFocus,
+    updateWeather,
     disposeAll,
   };
 
@@ -89,6 +99,30 @@ export function buildWorld(scene) {
   buildClouds(scene);
   buildTerritories(scene);
   buildConnections(scene);
+  buildTerritoryOverlay(scene);
+
+  const weather = createWeather();
+  scene.add(weather.points);
+  let weatherFocusId = null;
+
+  world.setWeatherFocus = (territoryId) => {
+    weatherFocusId = territoryId;
+    if (!territoryId) {
+      weather.points.visible = false;
+      weather.setMode('none');
+      return;
+    }
+    const node = world.territoryNodes.get(territoryId);
+    if (!node) return;
+    weather.points.position.copy(node.node.position).normalize().multiplyScalar(GLOBE_RADIUS * 1.004);
+    const normal = weather.points.position.clone().normalize();
+    weather.points.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  };
+
+  world.updateWeather = (mode, dt) => {
+    weather.setMode(mode);
+    if (mode !== 'none') weather.update(dt);
+  };
 
   function buildGlobe(sceneRef) {
     const earthCanvas = createEarthCanvas();
@@ -97,7 +131,6 @@ export function buildWorld(scene) {
       new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64),
       new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.95, metalness: 0.0 }),
     );
-    globe.rotation.y = Math.PI;
     sceneRef.add(globe);
 
     const glow = new THREE.Mesh(
@@ -125,9 +158,69 @@ export function buildWorld(scene) {
       new THREE.SphereGeometry(GLOBE_RADIUS * 1.015, 64, 48),
       new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, roughness: 1 }),
     );
-    clouds.rotation.y = Math.PI;
+    clouds.rotation.y = 0;
     sceneRef.add(clouds);
     world.cloudMesh = clouds;
+  }
+
+  function buildTerritoryOverlay(sceneRef) {
+    const raster = createTerritoryRaster(2048, 1024);
+    world.raster = raster;
+    const canvas = document.createElement('canvas');
+    canvas.width = raster.width;
+    canvas.height = raster.height;
+    const ctx = canvas.getContext('2d');
+    const imageData = ctx.createImageData(raster.width, raster.height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const overlay = new THREE.Mesh(
+      new THREE.SphereGeometry(GLOBE_RADIUS * 1.002, 96, 64),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+    );
+    overlay.renderOrder = 1;
+    sceneRef.add(overlay);
+    world.overlayMesh = overlay;
+
+    function updateOverlay() {
+      const neighborSet = new Set(world.highlightNeighbors);
+      const selected = world.highlightId;
+      const table = new Array(ALL_TERRITORIES.length);
+      for (let idx = 0; idx < ALL_TERRITORIES.length; idx++) {
+        const node = world.territoryNodes.get(ALL_TERRITORIES[idx].id);
+        if (!node) continue;
+        const owned = node.owner && node.owner !== 'neutral';
+        const c = new THREE.Color(owned ? colorFor(node.owner) : biomeColors(node.id).ground);
+        if (owned) c.lerp(new THREE.Color(biomeColors(node.id).ground), 0.38);
+        if (node.id === selected) c.lerp(new THREE.Color(0xffffff), 0.45);
+        else if (neighborSet.has(node.id)) c.lerp(new THREE.Color(0xffffff), 0.2);
+        table[idx] = [(c.r * 255) | 0, (c.g * 255) | 0, (c.b * 255) | 0];
+      }
+      const data = imageData.data;
+      const { labels, borders } = world.raster;
+      for (let i = 0; i < labels.length; i++) {
+        const l = labels[i];
+        if (!l) continue;
+        const o = i * 4;
+        if (borders[i]) {
+          data[o] = 14; data[o + 1] = 18; data[o + 2] = 24; data[o + 3] = 235;
+        } else {
+          const cc = table[l - 1];
+          data[o] = cc[0]; data[o + 1] = cc[1]; data[o + 2] = cc[2]; data[o + 3] = 205;
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+      texture.needsUpdate = true;
+    }
+
+    function territoryAtUv(uv) {
+      const px = Math.min(raster.width - 1, Math.max(0, Math.floor(uv.x * raster.width)));
+      const py = Math.min(raster.height - 1, Math.max(0, Math.floor((1 - uv.y) * raster.height)));
+      const l = raster.labels[py * raster.width + px];
+      return l ? ALL_TERRITORIES[l - 1].id : null;
+    }
+
+    world.updateOverlay = updateOverlay;
+    world.territoryAtUv = territoryAtUv;
   }
 
   function patchRadiusDeg(t) {
@@ -135,40 +228,25 @@ export function buildWorld(scene) {
   }
 
   function buildTerritories(sceneRef) {
-    const patchGeoCache = new Map();
     for (const t of TERRITORIES) {
       const rDeg = patchRadiusDeg(t);
-      let geo = patchGeoCache.get(rDeg.toFixed(2));
-      if (!geo) {
-        geo = new THREE.CircleGeometry(rDeg, 40);
-        patchGeoCache.set(rDeg.toFixed(2), geo);
-      }
       const node = new THREE.Group();
       const center = latLonToVec3(t.lat, t.lon, GLOBE_RADIUS * 1.003);
 
-      const patch = new THREE.Mesh(
-        geo.clone(),
-        new THREE.MeshStandardMaterial({
-          color: PLAYER_COLORS.neutral, transparent: true, opacity: 0.42,
-          roughness: 0.6, side: THREE.DoubleSide,
-        }),
-      );
-      patch.userData.territoryId = t.id;
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(rDeg * 0.94, rDeg * 1.02, 48),
-        new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+        new THREE.RingGeometry(rDeg * 0.24, rDeg * 0.32, 40),
+        new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
       );
-      ring.userData.territoryId = t.id;
 
       node.position.copy(center);
       node.lookAt(center.clone().multiplyScalar(2));
-      node.add(patch, ring);
+      node.add(ring);
 
       const label = makeSprite(t, 0);
       label.position.set(0, 0, rDeg * 0.9 + 2.2);
       node.add(label);
 
-      const city = createCityCluster(0xffffff, hash(t.id));
+      const city = createCityCluster(t.continent, hash(t.id));
       city.rotation.x = -Math.PI / 2;
       city.position.set(0, 0.4, -rDeg * 0.25);
       city.scale.setScalar(Math.max(0.55, rDeg / 9));
@@ -180,7 +258,7 @@ export function buildWorld(scene) {
 
       sceneRef.add(node);
       world.territoryNodes.set(t.id, {
-        id: t.id, node, patch, ring, label, figures, city,
+        id: t.id, node, ring, label, figures, city,
         territory: t, owner: null, armies: 0, selected: false,
       });
     }
@@ -251,9 +329,8 @@ export function buildWorld(scene) {
     node.owner = owner;
     node.armies = armies;
     const color = colorFor(owner);
-    node.patch.material.color.setHex(color);
-    node.patch.material.opacity = 0.55;
-    node.ring.material.color.setHex(color);
+    const owned = owner && owner !== 'neutral';
+    node.ring.material.color.setHex(owned ? color : 0xdfe6ee);
 
     node.node.remove(node.label);
     node.label.material.map.dispose();
@@ -294,31 +371,16 @@ export function buildWorld(scene) {
   }
 
   function highlight(id, neighborIds = []) {
+    world.highlightId = id;
+    world.highlightNeighbors = neighborIds;
     for (const [tid, node] of world.territoryNodes) {
-      const selected = tid === id;
-      const neighbor = neighborIds.includes(tid);
-      node.patch.material.emissive = node.patch.material.emissive ?? new THREE.Color(0x000000);
-      if (selected) {
-        node.patch.material.emissive.setHex(0xffffff);
-        node.patch.material.emissiveIntensity = 0.35;
-        node.ring.material.opacity = 1;
-        node.ring.scale.setScalar(1.06);
-      } else if (neighbor) {
-        node.patch.material.emissive.setHex(0x222222);
-        node.patch.material.emissiveIntensity = 0.5;
-        node.ring.material.opacity = 0.9;
-        node.ring.scale.setScalar(1.0);
-      } else {
-        node.patch.material.emissive.setHex(0x000000);
-        node.patch.material.emissiveIntensity = 0;
-        node.ring.material.opacity = 0.55;
-        node.ring.scale.setScalar(1.0);
-      }
+      node.ring.material.opacity = tid === id ? 1 : neighborIds.includes(tid) ? 0.9 : 0.55;
     }
     for (const line of world.connectionLines) {
       const active = id && (line.userData.from === id || line.userData.to === id);
       line.material.opacity = active ? 0.95 : line.userData.kind === 'sea' ? 0.5 : 0.35;
     }
+    updateOverlay();
   }
 
   function setAdjacencyVisible(visible) {
@@ -347,8 +409,6 @@ export function buildWorld(scene) {
 
   function disposeAll() {
     for (const node of world.territoryNodes.values()) {
-      node.patch.geometry.dispose();
-      node.patch.material.dispose();
       node.ring.geometry.dispose();
       node.ring.material.dispose();
     }

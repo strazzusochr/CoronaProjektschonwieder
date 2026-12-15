@@ -9,9 +9,10 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 
 ```bash
 npm install
-npm run dev      # Entwicklung: http://localhost:5173
-npm test         # 27 Tests inkl. T1–T14 und 100 KI-Partien (node --test)
+npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
+npm test         # 46 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter und Spielverlauf (node --test)
 npm run build    # Produktions-Build nach dist/
+npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
 
 ## Spielumfang (implementiert)
@@ -24,11 +25,32 @@ npm run build    # Produktions-Build nach dist/
   **Sieg** (alle 42 Gebiete). Deterministisch: Seed + Befehlsprotokoll, Würfel nur im Regelkern.
 - **KI** (`src/rules/ai.js`): spielt ausschließlich über dieselbe validierte Befehlsschnittstelle
   wie Menschen; eigene RNG (der Regel-RNG bleibt replay-neutral). Checkbox „KI-Spieler 2“.
-- **3D-Welt** (`src/render/`): Globus mit prozeduraler Erdtextur, 42 Gebietsflecken mit
-  Besitzfarben, Truppen-Figuren in Formation, Banner, Städte, Schiffe auf Seerouten, Wolken,
-  Angriffseffekte; Kamera von der Planetenansicht in die Region (Klick + „Hineinzoomen“).
+- **3D-Welt** (`src/render/`): Globus mit prozeduraler Erdtextur, **echte Gebietsregionen als
+  zusammenhängende Polygone auf den Landmassen** (sphärische Voronoi-Partition um die 42
+  geografischen Ankerpunkte, `src/render/territoryRaster.js`; pixelgenaue Klick-Erkennung),
+  **gebietsspezifische Biome** (Eis, Taiga, Dschungel, Wüste, Savanne, Steppe, Hochgebirge,
+  Mediterran, Inseln …, `src/render/biomes.js`), **kontinentspezifische Architektur**
+  (`src/render/cities.js`), Besitzfarben, Truppen-Figuren in Formation, Banner, Schiffe auf
+  Seerouten, Wolken, Angriffseffekte; Kamera über **drei Maßstabsebenen** (Masterplan 3.1 §2):
+  Planetare Übersicht, Regionale Ansicht („Hineinzoomen“) und **Immersive Bodenansicht**
+  („Bodenansicht“/Taste I – Kamera wenige Meter über dem Gelände); **Tag/Nacht-Zyklus** mit
+  rotierender Sonne (abschaltbar, Gebietsfarben bleiben durch die unbeleuchtete Overlayschicht
+  jederzeit lesbar); **Wetter nach Biom** (`src/render/weather.js`): Regen im Wald/Dschungel,
+  Schnee in Eis/Taiga/Gebirge, Wüstenstaub – aktiv in Regional- und Bodenansicht, an den
+  Animations-Schalter gekoppelt.
+- **Spielverlauf-Panel** (`src/render/history.js`): live Statistik (Runde, Gebiete, Angriffe,
+  Eroberungen) und die letzten Befehle in lesbarer Form; **Replay-Export** als JSON
+  (`ww3-replay-seed<seed>.json`, über `serialize()` replay-fähig).
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
+- **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
+  Würfel-, Verteidigungs-, Eroberungs- und Sieg-Klänge (WebAudio, keine Assets), Marsch-Animation
+  der Truppen bei Eroberung, Angriffslinien, Ring-Puls. **Alle Animationen überspringbar**
+  (Schalter „Animationen“, Default respektiert `prefers-reduced-motion`); der Regelzustand wird
+  vor jeder Animation festgelegt und durch sie nie verändert.
+- **Barrierefreiheit**: Tastatursteuerung (E/Enter = Phase beenden, K = Satz abgeben, M = 2D-Karte,
+  S/L = Speichern/Laden, N = neue Partie, I = Bodenansicht, Esc = Auswahl aufheben/Übersicht,
+  +/− = Zoom), Fokus-Rahmen, `aria-live`-Toasts, `aria-label` an Bedienelementen.
 - **Persistence** (`src/rules/persistence.js`): Save = Seed + Befehlsprotokoll; Laden =
   deterministische Rekonstruktion; Browser-Speicher + JSON-Export über die UI.
 

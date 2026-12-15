@@ -11,6 +11,13 @@ import {
 import { aiTakeTurn } from './rules/ai.js';
 import { saveToStorage, loadFromStorage, serialize, deserialize } from './rules/persistence.js';
 import { createMap2D } from './render/map2d.js';
+import { setSoundEnabled, playDice, playDefend, playConquest, playPhase, playVictory } from './render/audio.js';
+import { setAnimationsEnabled, animationsEnabled, defaultAnimationsPreference } from './render/effects.js';
+import { createSoldier } from './render/figures.js';
+import { colorFor } from './render/world.js';
+import { biomeFor } from './render/biomes.js';
+import { weatherModeFor } from './render/weather.js';
+import { formatLogEntry, computeStats } from './render/history.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -39,7 +46,7 @@ document.getElementById('app').appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 8;
+controls.minDistance = 3;
 controls.maxDistance = 600;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.35;
@@ -57,6 +64,11 @@ sun.position.set(400, 200, 160);
 scene.add(sun);
 
 const world = buildWorld(scene);
+
+setAnimationsEnabled(defaultAnimationsPreference());
+$('chk-anim').checked = animationsEnabled();
+$('chk-anim').addEventListener('change', (e) => setAnimationsEnabled(e.target.checked));
+$('chk-sound').addEventListener('change', (e) => setSoundEnabled(e.target.checked));
 
 const state = {
   game: null,
@@ -84,6 +96,7 @@ function syncAll() {
   for (const [id] of world.territoryNodes) {
     world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
   }
+  world.updateOverlay();
   world.highlight(state.selected, state.selected ? neighborsOf(state.selected) : []);
   if (state.map2d) state.map2d.draw(game, state.selected);
   updateHud();
@@ -104,6 +117,7 @@ function syncAllAfterAI() {
   for (const [id] of world.territoryNodes) {
     world.setTerritoryState(id, game.owners[id] ?? 'neutral', game.armies[id] ?? 0);
   }
+  world.updateOverlay();
   if (state.map2d) state.map2d.draw(game, state.selected);
   updateHud();
   checkVictory();
@@ -126,6 +140,7 @@ function updateHud() {
   $('hud-cards').textContent = String(hand.length);
   $('btn-trade').classList.toggle('hidden', !(game.phase === PHASES.REINFORCE && findSet(hand)));
   renderCardsPanel(hand);
+  renderHistory(game);
   if (game.phase === PHASES.REINFORCE) {
     const reinf = computeReinforcements(game, game.currentPlayer);
     $('hud-phase').textContent += ` (+${reinf.total})`;
@@ -154,6 +169,42 @@ function renderCardsPanel(hand) {
   }
 }
 
+function renderHistory(game) {
+  const stats = computeStats(game);
+  const parts = [
+    `Runde ${stats.turns}`,
+    `${stats.territories[game.currentPlayer] ?? 0} Gebiete`,
+    `${stats.attacks} Angriffe`,
+    `${stats.conquests} Eroberungen`,
+  ];
+  $('history-stats').textContent = parts.join(' · ');
+  const list = $('history-list');
+  list.innerHTML = '';
+  const entries = game.log.slice(-14).reverse();
+  for (const entry of entries) {
+    const text = formatLogEntry(entry);
+    if (!text) continue;
+    const el = document.createElement('div');
+    el.className = 'history-entry';
+    if (entry.player) el.style.borderLeftColor = PLAYER_HEX[entry.player] ?? '#3d5275';
+    el.textContent = text;
+    list.appendChild(el);
+  }
+}
+
+$('btn-replay').addEventListener('click', () => {
+  if (!state.game) return;
+  const json = serialize(state.game);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ww3-replay-seed${state.game.seed}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+  toast('Replay heruntergeladen.');
+});
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
@@ -162,13 +213,13 @@ renderer.domElement.addEventListener('click', (event) => {
   pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const patches = [...world.territoryNodes.values()].map((n) => n.patch);
-  const hits = raycaster.intersectObjects(patches, false);
-  if (!hits.length) {
+  const hits = raycaster.intersectObject(world.overlayMesh, false);
+  const id = hits.length && hits[0].uv ? world.territoryAtUv(hits[0].uv) : null;
+  if (!id) {
     select(null);
     return;
   }
-  handleTerritoryClick(hits[0].object.userData.territoryId);
+  handleTerritoryClick(id);
 });
 
 function handleTerritoryClick(id) {
@@ -237,8 +288,17 @@ function tryApply(cmd) {
   applyCommand(game, cmd);
   const last = game.log[game.log.length - 1];
   if (last.type === 'ATTACK') {
-    flashTerritory(last.to);
-    attackEffect(last.from, last.to);
+    playDice();
+    if (last.conquered) {
+      playConquest();
+      conquestEffect(last.from, last.to);
+    } else {
+      playDefend();
+    }
+    if (animationsEnabled()) {
+      flashTerritory(last.to);
+      attackEffect(last.from, last.to);
+    }
     toast(`Würfel ${last.attackRolls.join('/')} vs ${last.defendRolls.join('/')} · Verluste ${last.attackerLoss}/${last.defenderLoss}${last.conquered ? ' · EROBERT' : ''}${last.conquered ? ' · Karte gezogen' : ''}`);
   }
   if (last.type === 'ELIMINATED') toast(`${PLAYER_NAMES[last.player]} wurde ausgeschaltet!`);
@@ -248,9 +308,45 @@ function tryApply(cmd) {
   return true;
 }
 
+function conquestEffect(from, to) {
+  if (!animationsEnabled()) return;
+  const fa = world.territoryNodes.get(from);
+  const fb = world.territoryNodes.get(to);
+  if (!fa || !fb) return;
+  const color = colorFor(state.game.owners[to]);
+  const va = fa.node.position.clone().normalize().multiplyScalar(GLOBE_RADIUS * 1.02);
+  const vb = fb.node.position.clone().normalize().multiplyScalar(GLOBE_RADIUS * 1.02);
+  const mid = va.clone().add(vb).multiplyScalar(0.5).normalize().multiplyScalar(GLOBE_RADIUS * 1.1);
+  const curve = new THREE.QuadraticBezierCurve3(va, mid, vb);
+  const movers = [];
+  for (let i = 0; i < 3; i++) {
+    const soldier = createSoldier(color);
+    soldier.scale.setScalar(1.4);
+    scene.add(soldier);
+    movers.push({ soldier, offset: i * 0.09 });
+  }
+  const start = performance.now();
+  function step() {
+    const t = (performance.now() - start) / 900;
+    if (t >= 1) {
+      for (const m of movers) scene.remove(m.soldier);
+      return;
+    }
+    for (const m of movers) {
+      const tt = Math.min(1, Math.max(0, t * 1.15 - m.offset));
+      m.soldier.position.copy(curve.getPoint(tt));
+      m.soldier.up.copy(m.soldier.position).normalize();
+      m.soldier.lookAt(curve.getPoint(Math.min(1, tt + 0.02)));
+    }
+    requestAnimationFrame(step);
+  }
+  step();
+}
+
 function checkVictory() {
   const game = state.game;
   if (game && game.winner) {
+    playVictory();
     $('victory-text').textContent = `Sieg: ${PLAYER_NAMES[game.winner] ?? game.winner}`;
     $('victory-sub').textContent = `Seed ${game.seed} · ${game.commands.length} Befehle · Replay-fähig`;
     $('victory-overlay').classList.remove('hidden');
@@ -276,6 +372,7 @@ function select(id) {
   $('t-owner').textContent = owner ? (PLAYER_NAMES[owner] ?? owner) : 'Neutral';
   $('t-owner').style.color = PLAYER_HEX[owner ?? 'neutral'];
   $('t-armies').textContent = String(game.armies[id] ?? 0);
+  $('btn-immersive').disabled = false;
   const reinf = computeReinforcements(game, owner ?? game.currentPlayer);
   $('t-reinf').textContent = reinf.ownedContinents.includes(t.continent)
     ? `Kontinent gehalten (+${continent.bonus})` : '–';
@@ -301,6 +398,9 @@ $('t-neighbors').addEventListener('click', (event) => {
 $('btn-fly').addEventListener('click', () => {
   if (state.selected) flyTo(state.selected);
 });
+$('btn-immersive').addEventListener('click', () => {
+  if (state.selected) flyToImmersive(state.selected);
+});
 $('btn-overview')?.addEventListener('click', flyToOverview);
 $('btn-end-phase').addEventListener('click', () => {
   const game = state.game;
@@ -311,6 +411,7 @@ $('btn-end-phase').addEventListener('click', () => {
   }
   state.pendingAttackFrom = null;
   state.pendingFortifyFrom = null;
+  playPhase();
   tryApply({ type: 'END_PHASE' });
 });
 $('btn-trade').addEventListener('click', () => {
@@ -431,6 +532,19 @@ function flyTo(id) {
   animateCamera(target.clone().normalize().multiplyScalar(GLOBE_RADIUS + dist), target);
 }
 
+function flyToImmersive(id) {
+  const t = territoryById(id);
+  const surface = latLonToVec3(t.lat, t.lon, GLOBE_RADIUS);
+  const normal = surface.clone().normalize();
+  const eye = surface.clone().add(normal.clone().multiplyScalar(5.5));
+  const east = new THREE.Vector3(0, 1, 0).cross(normal).normalize();
+  if (!Number.isFinite(east.x) || east.lengthSq() < 0.01) {
+    east.set(1, 0, 0);
+  }
+  const lookAhead = surface.clone().add(east.multiplyScalar(14)).normalize().multiplyScalar(GLOBE_RADIUS);
+  animateCamera(eye, lookAhead);
+}
+
 function flyToOverview() {
   animateCamera(new THREE.Vector3(0, 90, 260), new THREE.Vector3(0, 0, 0));
 }
@@ -471,14 +585,78 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Tastatursteuerung (Barrierefreiheit): funktioniert nicht in Eingabefeldern.
+window.addEventListener('keydown', (event) => {
+  const tag = event.target?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const game = state.game;
+  switch (event.key.toLowerCase()) {
+    case 'e':
+    case 'enter':
+      $('btn-end-phase').click();
+      break;
+    case 'k':
+      $('btn-trade').click();
+      break;
+    case 'm':
+      $('btn-map').click();
+      break;
+    case 's':
+      if (!event.ctrlKey && !event.metaKey) $('btn-save').click();
+      break;
+    case 'l':
+      $('btn-load').click();
+      break;
+    case 'n':
+      $('btn-new').click();
+      break;
+    case 'i':
+      if (state.selected) flyToImmersive(state.selected);
+      break;
+    case 'escape':
+      if (state.selected) {
+        state.pendingAttackFrom = null;
+        state.pendingFortifyFrom = null;
+        select(null);
+      } else {
+        flyToOverview();
+      }
+      break;
+    case '+':
+    case '=':
+      controls.dollyIn(0.85);
+      break;
+    case '-':
+      controls.dollyOut(0.85);
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+});
+
+let lastFrameNow = null;
 function loop(now) {
   requestAnimationFrame(loop);
   stepFlyAnimation(now);
   const zoomedOut = camera.position.length() > GLOBE_RADIUS * 1.7;
   const idle = !userIsInteracting && (performance.now() - lastInteraction > 2500);
-  controls.autoRotate = zoomedOut && idle && !state.flyAnimation;
+  controls.autoRotate = animationsEnabled() && zoomedOut && idle && !state.flyAnimation;
   controls.update();
-  world.updateAnimations(now / 1000);
+  world.updateAnimations(animationsEnabled() ? now / 1000 : 0);
+  if ($('chk-daynight').checked) {
+    const angle = (now / 1000) * 0.03;
+    sun.position.set(Math.cos(angle) * 420, 140, Math.sin(angle) * 420);
+  } else {
+    sun.position.set(400, 200, 160);
+  }
+  const dt = lastFrameNow === null ? 0.016 : Math.min(0.05, (now - lastFrameNow) / 1000);
+  lastFrameNow = now;
+  const weatherActive = animationsEnabled()
+    && state.selected
+    && camera.position.length() < GLOBE_RADIUS * 1.35;
+  world.setWeatherFocus(weatherActive ? state.selected : null);
+  world.updateWeather(weatherActive ? weatherModeFor(biomeFor(state.selected)) : 'none', dt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
