@@ -18,6 +18,7 @@ import { colorFor } from './render/world.js';
 import { biomeFor } from './render/biomes.js';
 import { weatherModeFor } from './render/weather.js';
 import { formatLogEntry, computeStats } from './render/history.js';
+import { buildHelpHtml } from './render/help.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -585,11 +586,19 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+function toggleHelp() {
+  const overlay = $('help-overlay');
+  const showing = overlay.classList.toggle('hidden') === false;
+  if (showing) $('help-content').innerHTML = buildHelpHtml();
+}
+
+$('btn-help').addEventListener('click', toggleHelp);
+$('btn-help-close').addEventListener('click', toggleHelp);
+
 // Tastatursteuerung (Barrierefreiheit): funktioniert nicht in Eingabefeldern.
 window.addEventListener('keydown', (event) => {
   const tag = event.target?.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-  const game = state.game;
   switch (event.key.toLowerCase()) {
     case 'e':
     case 'enter':
@@ -600,6 +609,9 @@ window.addEventListener('keydown', (event) => {
       break;
     case 'm':
       $('btn-map').click();
+      break;
+    case 'h':
+      toggleHelp();
       break;
     case 's':
       if (!event.ctrlKey && !event.metaKey) $('btn-save').click();
@@ -614,7 +626,9 @@ window.addEventListener('keydown', (event) => {
       if (state.selected) flyToImmersive(state.selected);
       break;
     case 'escape':
-      if (state.selected) {
+      if (!$('help-overlay').classList.contains('hidden')) {
+        toggleHelp();
+      } else if (state.selected) {
         state.pendingAttackFrom = null;
         state.pendingFortifyFrom = null;
         select(null);

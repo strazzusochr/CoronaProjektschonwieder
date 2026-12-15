@@ -46,6 +46,26 @@ button:hover { background: #31456b; }
   border-left: 3px solid #3d5275; background: #131b28; border-radius: 4px;
 }
 #btn-replay { font-size: 12px; padding: 5px 10px; }
+
+#help-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(4,7,12,0.72); display: flex; align-items: center; justify-content: center;
+}
+#help-box {
+  width: min(640px, 92vw); max-height: 84vh; overflow: auto;
+  background: rgba(10,15,23,0.97); border: 1px solid #3d5275; border-radius: 16px;
+  padding: 22px 26px;
+}
+#help-box h2 { margin-top: 0; font-size: 20px; }
+#help-box h3 { font-size: 13px; text-transform: uppercase; color: #9fb3c8; letter-spacing: 1px; margin: 16px 0 6px; }
+#help-box ol, #help-box li { font-size: 13px; line-height: 1.5; color: #cdd6e0; padding-left: 4px; }
+.help-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.help-table td, .help-table th { padding: 5px 8px; border-bottom: 1px solid #2a3648; text-align: left; color: #cdd6e0; }
+.help-table kbd {
+  background: #1b2536; border: 1px solid #3d5275; border-radius: 5px;
+  padding: 2px 7px; font-size: 12px; font-family: inherit;
+}
+#btn-help-close { margin-top: 16px; }
 #territory-info { top: 90px; }
 #cards-panel { top: 430px; max-height: 200px; overflow: auto; }
 #territory-info h2 { font-size: 18px; margin-bottom: 2px; }
