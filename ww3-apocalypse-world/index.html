@@ -62,9 +62,18 @@
     <button id="btn-load" aria-label="Gespeicherte Partie laden">Laden</button>
     <button id="btn-new" aria-label="Neue Partie starten">Neue Partie</button>
     <label><input type="checkbox" id="chk-ai" /> KI-Spieler 2</label>
+    <button id="btn-help" aria-label="Hilfe und Regelwerk öffnen (H)">Hilfe (H)</button>
   </div>
 
   <div id="map-2d-container" class="hidden"></div>
+
+  <div id="help-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div id="help-box">
+      <h2 id="help-title">Hilfe &amp; Regelwerk</h2>
+      <div id="help-content"></div>
+      <button id="btn-help-close">Schließen (Esc)</button>
+    </div>
+  </div>
 
   <div id="toast" class="hidden" aria-live="polite"></div>
 

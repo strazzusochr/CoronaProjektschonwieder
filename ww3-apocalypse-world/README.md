@@ -10,7 +10,7 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 46 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter und Spielverlauf (node --test)
+npm test         # 48 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter, Spielverlauf und Hilfe (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -41,6 +41,9 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
 - **Spielverlauf-Panel** (`src/render/history.js`): live Statistik (Runde, Gebiete, Angriffe,
   Eroberungen) und die letzten Befehle in lesbarer Form; **Replay-Export** als JSON
   (`ww3-replay-seed<seed>.json`, über `serialize()` replay-fähig).
+- **Hilfe-/Regelwerk-Overlay** (`src/render/help.js`): Kurzfassung aller Regelphasen,
+  Kontinent-Boni-Tabelle (direkt aus den kanonischen Spieldaten generiert – Hilfe und Spiel
+  können nicht auseinanderlaufen) und Tastenübersicht; Taste H oder Button „Hilfe (H)“, Esc schließt.
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
 - **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
