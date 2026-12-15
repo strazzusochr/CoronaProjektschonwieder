@@ -87,10 +87,6 @@ export function buildWorld(scene) {
     setLabelsVisible,
     setCloudsVisible,
     updateAnimations,
-    updateOverlay,
-    territoryAtUv,
-    setWeatherFocus,
-    updateWeather,
     disposeAll,
   };
 
@@ -380,7 +376,7 @@ export function buildWorld(scene) {
       const active = id && (line.userData.from === id || line.userData.to === id);
       line.material.opacity = active ? 0.95 : line.userData.kind === 'sea' ? 0.5 : 0.35;
     }
-    updateOverlay();
+    world.updateOverlay?.();
   }
 
   function setAdjacencyVisible(visible) {

@@ -22,6 +22,8 @@ import { buildHelpHtml } from './render/help.js';
 import { computeContinentStatus, formatContinentStatus } from './render/continentStatus.js';
 import { battleOdds } from './render/odds.js';
 
+const $ = (id) => document.getElementById(id);
+
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
   [PHASES.SETUP_PLACE]: 'Aufstellung: verbleibende Truppen setzen (Klick auf eigene Gebiete)',
@@ -82,8 +84,6 @@ const state = {
   board3d: null,
   mapVisible: false,
 };
-
-const $ = (id) => document.getElementById(id);
 
 function startGame(playerCount, seed) {
   const ids = ['red', 'blue', 'green', 'yellow'].slice(0, playerCount);
