@@ -33,6 +33,19 @@ button:hover { background: #31456b; }
   background: rgba(8,12,18,0.85); border: 1px solid #2a3648; border-radius: 14px;
   padding: 16px 18px;
 }
+#history-panel {
+  position: fixed; left: 20px; top: 90px; width: 300px; max-height: 46vh; z-index: 10;
+  background: rgba(8,12,18,0.85); border: 1px solid #2a3648; border-radius: 14px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+}
+#history-panel h3 { font-size: 11px; text-transform: uppercase; color: #9fb3c8; margin: 0; letter-spacing: 1px; }
+#history-stats { font-size: 12px; color: #e8ecf2; border-bottom: 1px solid #2a3648; padding-bottom: 8px; }
+#history-list { overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.history-entry {
+  font-size: 12px; color: #cdd6e0; padding: 3px 8px;
+  border-left: 3px solid #3d5275; background: #131b28; border-radius: 4px;
+}
+#btn-replay { font-size: 12px; padding: 5px 10px; }
 #territory-info { top: 90px; }
 #cards-panel { top: 430px; max-height: 200px; overflow: auto; }
 #territory-info h2 { font-size: 18px; margin-bottom: 2px; }

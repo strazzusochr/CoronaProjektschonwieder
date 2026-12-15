@@ -17,6 +17,7 @@ import { createSoldier } from './render/figures.js';
 import { colorFor } from './render/world.js';
 import { biomeFor } from './render/biomes.js';
 import { weatherModeFor } from './render/weather.js';
+import { formatLogEntry, computeStats } from './render/history.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -139,6 +140,7 @@ function updateHud() {
   $('hud-cards').textContent = String(hand.length);
   $('btn-trade').classList.toggle('hidden', !(game.phase === PHASES.REINFORCE && findSet(hand)));
   renderCardsPanel(hand);
+  renderHistory(game);
   if (game.phase === PHASES.REINFORCE) {
     const reinf = computeReinforcements(game, game.currentPlayer);
     $('hud-phase').textContent += ` (+${reinf.total})`;
@@ -166,6 +168,42 @@ function renderCardsPanel(hand) {
     list.appendChild(el);
   }
 }
+
+function renderHistory(game) {
+  const stats = computeStats(game);
+  const parts = [
+    `Runde ${stats.turns}`,
+    `${stats.territories[game.currentPlayer] ?? 0} Gebiete`,
+    `${stats.attacks} Angriffe`,
+    `${stats.conquests} Eroberungen`,
+  ];
+  $('history-stats').textContent = parts.join(' · ');
+  const list = $('history-list');
+  list.innerHTML = '';
+  const entries = game.log.slice(-14).reverse();
+  for (const entry of entries) {
+    const text = formatLogEntry(entry);
+    if (!text) continue;
+    const el = document.createElement('div');
+    el.className = 'history-entry';
+    if (entry.player) el.style.borderLeftColor = PLAYER_HEX[entry.player] ?? '#3d5275';
+    el.textContent = text;
+    list.appendChild(el);
+  }
+}
+
+$('btn-replay').addEventListener('click', () => {
+  if (!state.game) return;
+  const json = serialize(state.game);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ww3-replay-seed${state.game.seed}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+  toast('Replay heruntergeladen.');
+});
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
