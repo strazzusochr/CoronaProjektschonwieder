@@ -8,6 +8,7 @@ import { createCityCluster } from './cities.js';
 import { biomeColors } from './biomes.js';
 import { createTerritoryRaster } from './territoryRaster.js';
 import { TERRITORIES as ALL_TERRITORIES } from '../world/territories.js';
+import { createWeather } from './weather.js';
 
 export const GLOBE_RADIUS = 100;
 
@@ -88,6 +89,8 @@ export function buildWorld(scene) {
     updateAnimations,
     updateOverlay,
     territoryAtUv,
+    setWeatherFocus,
+    updateWeather,
     disposeAll,
   };
 
@@ -97,6 +100,29 @@ export function buildWorld(scene) {
   buildTerritories(scene);
   buildConnections(scene);
   buildTerritoryOverlay(scene);
+
+  const weather = createWeather();
+  scene.add(weather.points);
+  let weatherFocusId = null;
+
+  world.setWeatherFocus = (territoryId) => {
+    weatherFocusId = territoryId;
+    if (!territoryId) {
+      weather.points.visible = false;
+      weather.setMode('none');
+      return;
+    }
+    const node = world.territoryNodes.get(territoryId);
+    if (!node) return;
+    weather.points.position.copy(node.node.position).normalize().multiplyScalar(GLOBE_RADIUS * 1.004);
+    const normal = weather.points.position.clone().normalize();
+    weather.points.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  };
+
+  world.updateWeather = (mode, dt) => {
+    weather.setMode(mode);
+    if (mode !== 'none') weather.update(dt);
+  };
 
   function buildGlobe(sceneRef) {
     const earthCanvas = createEarthCanvas();

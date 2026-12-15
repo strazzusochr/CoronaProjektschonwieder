@@ -15,6 +15,8 @@ import { setSoundEnabled, playDice, playDefend, playConquest, playPhase, playVic
 import { setAnimationsEnabled, animationsEnabled, defaultAnimationsPreference } from './render/effects.js';
 import { createSoldier } from './render/figures.js';
 import { colorFor } from './render/world.js';
+import { biomeFor } from './render/biomes.js';
+import { weatherModeFor } from './render/weather.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -595,6 +597,7 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 
+let lastFrameNow = null;
 function loop(now) {
   requestAnimationFrame(loop);
   stepFlyAnimation(now);
@@ -609,6 +612,13 @@ function loop(now) {
   } else {
     sun.position.set(400, 200, 160);
   }
+  const dt = lastFrameNow === null ? 0.016 : Math.min(0.05, (now - lastFrameNow) / 1000);
+  lastFrameNow = now;
+  const weatherActive = animationsEnabled()
+    && state.selected
+    && camera.position.length() < GLOBE_RADIUS * 1.35;
+  world.setWeatherFocus(weatherActive ? state.selected : null);
+  world.updateWeather(weatherActive ? weatherModeFor(biomeFor(state.selected)) : 'none', dt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);

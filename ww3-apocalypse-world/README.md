@@ -10,7 +10,7 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 40 Tests inkl. T1–T14, 100 KI-Partien, Raster und Präsentation (node --test)
+npm test         # 44 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation und Wetter (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -35,7 +35,9 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
   Planetare Übersicht, Regionale Ansicht („Hineinzoomen“) und **Immersive Bodenansicht**
   („Bodenansicht“/Taste I – Kamera wenige Meter über dem Gelände); **Tag/Nacht-Zyklus** mit
   rotierender Sonne (abschaltbar, Gebietsfarben bleiben durch die unbeleuchtete Overlayschicht
-  jederzeit lesbar).
+  jederzeit lesbar); **Wetter nach Biom** (`src/render/weather.js`): Regen im Wald/Dschungel,
+  Schnee in Eis/Taiga/Gebirge, Wüstenstaub – aktiv in Regional- und Bodenansicht, an den
+  Animations-Schalter gekoppelt.
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
 - **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale
