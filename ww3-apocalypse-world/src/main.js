@@ -19,6 +19,7 @@ import { biomeFor } from './render/biomes.js';
 import { weatherModeFor } from './render/weather.js';
 import { formatLogEntry, computeStats } from './render/history.js';
 import { buildHelpHtml } from './render/help.js';
+import { computeContinentStatus, formatContinentStatus } from './render/continentStatus.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -142,6 +143,7 @@ function updateHud() {
   $('btn-trade').classList.toggle('hidden', !(game.phase === PHASES.REINFORCE && findSet(hand)));
   renderCardsPanel(hand);
   renderHistory(game);
+  renderContinents(game);
   if (game.phase === PHASES.REINFORCE) {
     const reinf = computeReinforcements(game, game.currentPlayer);
     $('hud-phase').textContent += ` (+${reinf.total})`;
@@ -189,6 +191,21 @@ function renderHistory(game) {
     el.className = 'history-entry';
     if (entry.player) el.style.borderLeftColor = PLAYER_HEX[entry.player] ?? '#3d5275';
     el.textContent = text;
+    list.appendChild(el);
+  }
+}
+
+function renderContinents(game) {
+  const list = $('continents-list');
+  list.innerHTML = '';
+  for (const entry of computeContinentStatus(game.owners)) {
+    const el = document.createElement('div');
+    el.className = 'continent-entry';
+    if (entry.owner) {
+      el.classList.add('held');
+      el.style.borderLeftColor = PLAYER_HEX[entry.owner] ?? '#3d5275';
+    }
+    el.textContent = formatContinentStatus(entry);
     list.appendChild(el);
   }
 }
