@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WORLD WAR III: APOCALYPSE – 3D-Welt Blaupause</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <header id="hud-top">
+    <div>
+      <h1>WORLD WAR III: APOCALYPSE</h1>
+      <p class="subtitle">3D-Welt · Blaupause (42 Gebiete · 6 Kontinente)</p>
+    </div>
+    <div id="hud-state">
+      <div><span class="label">Phase</span><span id="hud-phase">–</span></div>
+      <div><span class="label">Am Zug</span><span id="hud-player">–</span></div>
+      <div><span class="label">Reserven</span><span id="hud-reserves">–</span></div>
+      <button id="btn-end-phase">Phase beenden</button>
+    </div>
+  </header>
+
+  <aside id="territory-info" class="hidden">
+    <h2 id="t-name">–</h2>
+    <p id="t-continent" class="muted">–</p>
+    <dl>
+      <dt>Besitz</dt><dd id="t-owner">–</dd>
+      <dt>Truppen</dt><dd id="t-armies">–</dd>
+    </dl>
+    <h3>Angrenzend an</h3>
+    <div id="t-neighbors"></div>
+    <button id="btn-fly">Hineinzoomen</button>
+  </aside>
+
+  <div id="hud-options">
+    <label><input type="checkbox" id="chk-adjacency" checked /> Verbindungen</label>
+    <label><input type="checkbox" id="chk-labels" checked /> Namen</label>
+    <label><input type="checkbox" id="chk-clouds" checked /> Wolken</label>
+    <button id="btn-overview">Globus-Ansicht</button>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
