@@ -10,7 +10,7 @@ Masterplan 3.1): lebendiger Globus im Stil einer Brettspiel-Miniaturwelt (Refere
 ```bash
 npm install
 npm run dev      # Entwicklung: http://localhost:5183 (Port belegt? Vite wählt automatisch den nächsten freien)
-npm test         # 50 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter, Spielverlauf, Hilfe und Kontinentstatus (node --test)
+npm test         # 52 Tests inkl. T1–T14, 100 KI-Partien, Raster, Präsentation, Wetter, Spielverlauf, Hilfe, Kontinentstatus und Kampfquoten (node --test)
 npm run build    # Produktions-Build nach dist/
 npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Ausweichung)
 ```
@@ -46,6 +46,9 @@ npm run preview  # Build-Vorschau: http://localhost:4183 (ebenso mit Port-Auswei
   können nicht auseinanderlaufen) und Tastenübersicht; Taste H oder Button „Hilfe (H)“, Esc schließt.
 - **Kontinent-Status-Panel** (`src/render/continentStatus.js`): live pro Kontinent, wer ihn
   vollständig hält (Bonus, Spielerfarbe) bzw. wie er aufgeteilt ist – direkt aus `game.owners`.
+- **Kampf-Vorhersage** (`src/render/odds.js`): exakte Eroberungswahrscheinlichkeit und
+  erwartete Angreifer-Verluste (geschlossene Würfelaufzählung + DP über alle Kampfverläufe,
+  kein Zufall) in der Gebietsinfo während der Angriffsphase.
 - **2D-Taktikübersicht** (`src/render/map2d.js`): flache Weltkarte mit Besitz, Truppenzahlen,
   Verbindungen; anklickbar; dieselbe Datenquelle wie 3D.
 - **Kampf-Darstellung & Sound** (`src/render/audio.js`, `src/render/effects.js`): prozedurale

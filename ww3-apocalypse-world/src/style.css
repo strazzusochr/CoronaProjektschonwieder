@@ -79,6 +79,7 @@ button:hover { background: #31456b; }
   border-left: 3px solid #2a3648; background: #131b28; border-radius: 4px;
 }
 .continent-entry.held { color: #e8ecf2; }
+#t-odds { margin-top: 8px; font-size: 12px; line-height: 1.4; }
 #territory-info { top: 90px; }
 #cards-panel { top: 430px; max-height: 200px; overflow: auto; }
 #territory-info h2 { font-size: 18px; margin-bottom: 2px; }

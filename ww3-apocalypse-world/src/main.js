@@ -20,6 +20,7 @@ import { weatherModeFor } from './render/weather.js';
 import { formatLogEntry, computeStats } from './render/history.js';
 import { buildHelpHtml } from './render/help.js';
 import { computeContinentStatus, formatContinentStatus } from './render/continentStatus.js';
+import { battleOdds } from './render/odds.js';
 
 const PHASE_LABELS = {
   [PHASES.SETUP_CLAIM]: 'Aufstellung: Gebiete beanspruchen (Klick auf neutrales Gebiet)',
@@ -402,6 +403,26 @@ function select(id) {
     btn.textContent = `${territoryById(n).name} (${game.armies[n]})`;
     btn.dataset.id = n;
     neighborsEl.appendChild(btn);
+  }
+  const oddsEl = $('t-odds');
+  oddsEl.innerHTML = '';
+  const canAttack = owner === game.currentPlayer
+    && game.phase === PHASES.ATTACK
+    && (game.armies[id] ?? 0) >= 2;
+  if (canAttack) {
+    const lines = [];
+    for (const n of neighborIds) {
+      const defender = game.owners[n];
+      if (!defender || defender === owner) continue;
+      const odds = battleOdds((game.armies[id] ?? 0) - 1, game.armies[n] ?? 0);
+      lines.push(
+        `${territoryById(n).name}: ${Math.round(odds.conquerProb * 100)} % Eroberung · Ø −${odds.expectedAttackerLoss.toFixed(1)}`,
+      );
+    }
+    oddsEl.textContent = lines.length ? lines.join(' · ') : '';
+    oddsEl.classList.toggle('hidden', lines.length === 0);
+  } else {
+    oddsEl.classList.add('hidden');
   }
 }
 
